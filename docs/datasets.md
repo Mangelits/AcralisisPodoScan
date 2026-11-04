@@ -18,7 +18,7 @@
 |---|---|---|
 | Melanoma acral (planta) | DERM12345, BCN20000, BALD | ✅ 24 pacientes en DERM12345 · ✅ 42 lesiones en BCN20000 · 🔬 BALD, casos por determinar |
 | Nevus acral benigno | DERM12345, BCN20000, BALD | ✅ DERM12345 · ✅ BCN20000 · 🔬 BALD |
-| Melanoma subungueal / lesiones ungueales | — | 🔎 por buscar: BCN20000 no tiene imágenes marcadas como uña en ISIC |
+| Melanoma subungueal / lesiones ungueales | — | ⛔ retirado: las fuentes revisadas no servían y ISIC no tiene imágenes marcadas como uña |
 | Hematoma / traumatismo | — | 🔎 por buscar |
 | Preentreno general de melanoma | HAM10000 | 🟡 opcional, baja prioridad |
 
@@ -241,9 +241,9 @@ Recuento con `scripts/datasets/count_isic_acral.py` sobre los metadatos de ISIC
 | Fuente | Qué aportaría | Licencia | Estado |
 |---|---|---|---|
 | ISIC Archive (consulta directa, filtro acral/palmoplantar) | Más imágenes acrales | variable por colección | 🔎 por evaluar |
-| Datasets/artículos de melanoma subungueal | Lesiones ungueales | por confirmar | 🔎 sin fuente pública: ISIC tiene 0 imágenes marcadas `fingernail` o `toenail` (2026-11-04) |
+| Datasets/artículos de melanoma subungueal | Lesiones ungueales | por confirmar | ⛔ retirado: revisadas, no servían; ISIC tiene 0 imágenes marcadas `fingernail` o `toenail` (2026-11-04) |
 | Imágenes de hematoma subungueal / traumatismo | Clase traumatismo | por confirmar | 🔎 sin fuente: la búsqueda del 2026-11-04 no encontró ningún dataset |
-| Contacto clínico (clínicas/hospitales colaboradores) | Imágenes anonimizadas reales | acuerdo específico | ✉️ pedir pronto (subtarea 2.1) |
+| Contacto clínico (clínicas/hospitales colaboradores) | Imágenes anonimizadas reales | acuerdo específico | ⛔ contactado: los repositorios ofrecidos no convenían |
 
 ---
 

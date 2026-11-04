@@ -105,5 +105,9 @@
 - 🔎 **Hueco en las clases del proyecto:** ISIC tiene 0 imágenes marcadas como uña y una búsqueda web no
   encontró ningún dataset público de hematoma subungueal. La clase traumatismo sigue sin datos, y distinguir
   traumatismo de melanoma es el objetivo central del proyecto.
-- ⏭️ Pendiente: contactar con clínicas para conseguir imágenes de uñas y traumatismos.
+- ⚖️ **Corrección de la entrada anterior:** las dos tareas sí estaban hechas. Se contactó para usar algunos
+  repositorios, pero no convenían, y las fuentes de lesiones ungueales tampoco servían. El resultado no estaba
+  apuntado en ningún sitio. Ambas siguen en `Done`.
+- ⚖️ Las lesiones ungueales se retiran de las fuentes de datos actuales.
+- ⏭️ Pendiente: la clase traumatismo sigue sin imágenes.
 - ⏭️ Siguiente: descargar BCN20000 y BALD, y evaluar con ellos un modelo entrenado solo con DERM12345.
