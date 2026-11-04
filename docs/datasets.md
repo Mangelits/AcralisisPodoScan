@@ -16,9 +16,9 @@
 
 | Necesidad | Fuente(s) | Estado |
 |---|---|---|
-| Melanoma acral (planta) | DERM12345, BCN20000 | ✅ DERM12345 · 🔬 BCN20000 en evaluación |
-| Nevus acral benigno | DERM12345, BCN20000 | ✅ DERM12345 · 🔬 BCN20000 en evaluación |
-| Melanoma subungueal / lesiones ungueales | BCN20000 (uñas/mucosa, sin itemizar) | 🔬 en evaluación |
+| Melanoma acral (planta) | DERM12345, BCN20000, BALD | ✅ 24 pacientes en DERM12345 · ✅ 42 lesiones en BCN20000 · 🔬 BALD, casos por determinar |
+| Nevus acral benigno | DERM12345, BCN20000, BALD | ✅ DERM12345 · ✅ BCN20000 · 🔬 BALD |
+| Melanoma subungueal / lesiones ungueales | — | 🔎 por buscar: BCN20000 no tiene imágenes marcadas como uña en ISIC |
 | Hematoma / traumatismo | — | 🔎 por buscar |
 | Preentreno general de melanoma | HAM10000 | 🟡 opcional, baja prioridad |
 
@@ -98,7 +98,7 @@ Los nevus acrales pertenecen a 330 pacientes distintos.
   en la lesión (`ms2-procesamiento/app/preprocessing.py`) y se reportan métricas
   por subgrupo estándar/recortada (`notebooks/02_baseline_v2_derm12345.ipynb`).
 
-### 2. BCN20000 — *en evaluación*
+### 2. BCN20000
 
 - **Origen:** Hospital Clínic de Barcelona (2010–2016). Grupo de procesado de
   imagen de la UPC (imatge-upc). Dataset "dermoscopic lesions in the wild".
@@ -107,10 +107,13 @@ Los nevus acrales pertenecen a 330 pacientes distintos.
 - **Modalidad:** imágenes dermatoscópicas. Enfoque en **casos difíciles** y
   **localizaciones complicadas (uñas y mucosas)**, lesiones grandes e hipopigmentadas.
 - **Tamaño total:** 18.946 imágenes (train 12.413 / test 6.533), 8 clases diagnósticas.
-- **Licencia:** ⚠️ **a confirmar.** El README de GitHub indica CC BY-NC 4.0 (no
-  comercial); el paper/Figshare menciona CC BY 4.0. Además, al formar parte de
-  ISIC, cada imagen puede tener licencia propia (CC0 / CC-BY / CC-BY-NC).
-  No bloquea el uso académico, pero hay que verificarlo antes de depender de él.
+- **Licencia:** ⚠️ **se trata como CC BY-NC 4.0 (no comercial)**, la opción más
+  restrictiva, mientras los autores no aclaren la contradicción (revisado 2026-11-04):
+  - Paper y registro de Figshare: CC BY 4.0.
+  - ISIC Archive: las 18.946 imágenes figuran como CC-BY-NC.
+  - GitHub: la barra lateral indica CC BY 4.0 y la insignia del README, CC BY-NC 4.0.
+
+  Permite el uso académico. Para un uso comercial habría que confirmarlo con los autores.
 - **Acceso:** descarga desde Figshare (DOI 10.6084/m9.figshare.24140028); también
   presente en el ISIC Archive. Código en GitHub.
 - **Enlaces:**
@@ -142,17 +145,32 @@ Los nevus acrales pertenecen a 330 pacientes distintos.
 | Extremidad superior | 1.319 (10%) |
 | Oral / genital | 59 (1%) |
 
-#### Notas y acciones pendientes
+#### Imágenes acrales (relevantes para el proyecto)
 
-- **Melanomas acrales reales sin desglosar:** los 380 de palmas/plantas son de
-  todas las clases (mayoría nevus). **Acción:** cruzar en los metadatos
-  `localización = palms/soles` **AND** `diagnóstico = melanoma` para contar los
-  melanomas acrales reales (probablemente pocos).
-- **Uñas/subungueal:** se abordan explícitamente pero **no vienen itemizadas** →
-  inspeccionar los metadatos para localizarlas.
-- **Licencia:** resolver la ambigüedad CC BY vs CC BY-NC (ver arriba).
-- **Duplicados:** colección de ISIC, igual que DERM12345 → controlar solapamiento
-  y duplicados en la limpieza (tarea 2.2).
+Recuento con `scripts/datasets/count_isic_acral.py` sobre los metadatos de ISIC
+(`anatom_site_special = acral palms or soles`, train y test juntos), 2026-11-04.
+
+| Diagnóstico en ISIC | Mapeo a nuestra clase | Imágenes | Lesiones |
+|---|---|---:|---:|
+| Melanoma, NOS | Sospechoso de melanoma | 316 | **42** |
+| Nevus | Benigno | 211 | 55 |
+| Melanoma metastasis | Excluido: no es un primario acral | 21 | 15 |
+| Otros (cicatriz, carcinomas, queratosis…) o sin diagnóstico | Excluido | 122 | — |
+| **Total acral** | | **670** | |
+
+#### Notas y riesgos
+
+- **Más casos que DERM12345:** 42 lesiones con melanoma frente a 24 pacientes, pero
+  lesión y paciente no son lo mismo.
+- **Sin `patient_id`:** los splits solo se pueden agrupar por `lesion_id`. Un paciente con
+  varias lesiones podría caer en dos particiones.
+- **Sin subtipo:** los melanomas son "NOS"; no se puede separar ALM de otros tipos.
+- **Uñas/subungueal:** el paper las menciona, pero en ISIC ninguna imagen está marcada como
+  `fingernail` o `toenail`.
+- **Tamaño uniforme:** las imágenes de melanoma y nevus acrales son de 1024×1024.
+- **Confirmación:** 134 de los 211 nevus tienen histopatología; 74 no indican confirmación.
+- **Duplicados:** no comparte IDs de ISIC con DERM12345 ni con BALD entre sus imágenes con
+  localización acral. Falta comprobarlo por contenido (tarea 2.2).
 - **No cubre** la clase traumatismo/hematoma.
 
 ### 3. HAM10000 — *opcional, baja prioridad*
@@ -187,6 +205,35 @@ Los nevus acrales pertenecen a 330 pacientes distintos.
 - **Uso razonable:** solo como bolsa de **preentreno general** de melanoma, desde
   la fuente oficial y con dedup estricto.
 
+### 4. BALD (BRAAFF-Annotated Acral Lesions Dataset)
+
+- **Origen:** International Dermoscopy Society. 7 centros de Austria, Grecia, Francia,
+  Italia y Japón.
+- **Referencia:** Müller, C., Tschandl, P., Rinner, C. et al. *The BRAAFF-Annotated Acral
+  Lesions Dataset (BALD).* **J Invest Dermatol** (2025).
+- **Modalidad:** imágenes dermatoscópicas de palmas y plantas.
+- **Tamaño:** 666 imágenes: 144 melanomas (96 invasivos, 48 in situ) y 522 nevus.
+- **Licencia:** **CC BY-NC** (solo investigación y docencia, con cita).
+- **Acceso:** colección 410 del ISIC Archive (DOI 10.34970/669187). Anotaciones ampliadas
+  en `BALD_metadata_with_annotations_isic.csv`.
+- **Enlaces:**
+  - Repo: https://github.com/kittler/BALD
+  - DOI: https://doi.org/10.34970/669187
+
+#### Notas y riesgos
+
+- **Muy útil como test externo:** varios países, centros y poblaciones, y solo casos acrales.
+- **Sin `lesion_id` ni `patient_id`:** ni ISIC ni el CSV los incluyen. No se sabe cuántos
+  casos independientes hay ni se puede agrupar por paciente. Hay que buscar el dato en el
+  paper y detectar duplicados por contenido.
+- **Sin localización en 56 imágenes** (9 melanomas, 47 nevus), aunque el dataset es acral.
+  El recuento automático solo cubre las otras 610.
+- **Confirmación:** según su repositorio, todos los melanomas se confirmaron por histología;
+  193 de los 522 nevus se extirparon.
+- **Aporta anotaciones BRAAFF** de un estudio con lectores, útiles para la tarea de rasgos
+  clínicos (p. ej. patrón de crestas paralelas).
+- **No cubre** traumatismo/hematoma ni lesiones ungueales.
+
 ---
 
 ## Fuentes candidatas (por evaluar)
@@ -200,4 +247,4 @@ Los nevus acrales pertenecen a 330 pacientes distintos.
 
 ---
 
-_Última actualización: 2026-10-14._
+_Última actualización: 2026-11-04._
