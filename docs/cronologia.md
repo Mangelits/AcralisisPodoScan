@@ -110,4 +110,7 @@
   apuntado en ningún sitio. Ambas siguen en `Done`.
 - ⚖️ Las lesiones ungueales se retiran de las fuentes de datos actuales.
 - ⏭️ Pendiente: la clase traumatismo sigue sin imágenes.
-- ⏭️ Siguiente: descargar BCN20000 y BALD, y evaluar con ellos un modelo entrenado solo con DERM12345.
+- ✅ Preparado el test externo: `scripts/datasets/download_external_acral.py` y
+  `notebooks/04_test_externo_bcn_bald.ipynb`. Entrena solo con DERM12345, congela el umbral y evalúa en
+  BCN20000 (527 imágenes) y BALD (666). Descarga probada con 4 imágenes; el notebook aún no se ha ejecutado.
+- ⏭️ Siguiente: ejecutar el notebook 04 en Kaggle.

@@ -46,9 +46,11 @@ def fetch_json(url: str) -> dict:
     raise RuntimeError("inalcanzable")
 
 
-def search(collection_id: int, site: str) -> list[dict]:
-    """Todas las imágenes de una colección con esa localización acral."""
-    params = {"collections": collection_id, "query": f'anatom_site_special:"{site}"', "limit": 100}
+def search(collection_id: int, site: str | None = None) -> list[dict]:
+    """Imágenes de una colección; con site, solo las de esa localización acral."""
+    params = {"collections": collection_id, "limit": 100}
+    if site:
+        params["query"] = f'anatom_site_special:"{site}"'
     url = f"{SEARCH_URL}?{urllib.parse.urlencode(params)}"
     rows = []
     while url:
@@ -58,7 +60,7 @@ def search(collection_id: int, site: str) -> list[dict]:
             acquisition = image["metadata"]["acquisition"]
             rows.append({
                 "isic_id": image["isic_id"],
-                "site": site,
+                "site": clinical.get("anatom_site_special", ""),
                 "license": image["copyright_license"],
                 "attribution": image["attribution"],
                 "diagnosis_1": clinical.get("diagnosis_1", ""),
