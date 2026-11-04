@@ -100,4 +100,10 @@
   comprobar duplicados por contenido.
 - ❌ La edición de Notion no se pudo hacer: el enlace exige iniciar sesión con una cuenta de Notion.
 - ✅ Se quita `app/` del repo.
+- ❌ `Contacto clínico` y `Lesiones ungueales` estaban en `Done` en Notion sin resultado registrado: sus
+  fichas no tienen detalles ni responsable, y el repo tampoco guarda ningún contacto o dataset.
+- 🔎 **Hueco en las clases del proyecto:** ISIC tiene 0 imágenes marcadas como uña y una búsqueda web no
+  encontró ningún dataset público de hematoma subungueal. La clase traumatismo sigue sin datos, y distinguir
+  traumatismo de melanoma es el objetivo central del proyecto.
+- ⏭️ Pendiente: contactar con clínicas para conseguir imágenes de uñas y traumatismos.
 - ⏭️ Siguiente: descargar BCN20000 y BALD, y evaluar con ellos un modelo entrenado solo con DERM12345.

@@ -241,8 +241,8 @@ Recuento con `scripts/datasets/count_isic_acral.py` sobre los metadatos de ISIC
 | Fuente | Qué aportaría | Licencia | Estado |
 |---|---|---|---|
 | ISIC Archive (consulta directa, filtro acral/palmoplantar) | Más imágenes acrales | variable por colección | 🔎 por evaluar |
-| Datasets/artículos de melanoma subungueal | Lesiones ungueales | por confirmar | 🔎 por buscar |
-| Imágenes de hematoma subungueal / traumatismo | Clase traumatismo | por confirmar | 🔎 por buscar |
+| Datasets/artículos de melanoma subungueal | Lesiones ungueales | por confirmar | 🔎 sin fuente pública: ISIC tiene 0 imágenes marcadas `fingernail` o `toenail` (2026-11-04) |
+| Imágenes de hematoma subungueal / traumatismo | Clase traumatismo | por confirmar | 🔎 sin fuente: la búsqueda del 2026-11-04 no encontró ningún dataset |
 | Contacto clínico (clínicas/hospitales colaboradores) | Imágenes anonimizadas reales | acuerdo específico | ✉️ pedir pronto (subtarea 2.1) |
 
 ---
