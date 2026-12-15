@@ -68,9 +68,7 @@ services:
     build: ./ms3-frontend
     container_name: acralis-ms3
     restart: unless-stopped
-    ports: ["5173:5173"]
-    environment:
-      VITE_API_URL: http://localhost:8000
+    ports: ["5173:8080"]   # nginx: estáticos + proxy /api → orquestador
     depends_on:
       orquestador: {condition: service_healthy}
 

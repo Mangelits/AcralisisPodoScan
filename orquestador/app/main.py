@@ -33,9 +33,9 @@ SERVICES = {"ms1-ingesta": MS1_URL, "ms2-procesamiento": MS2_URL, "ms4-modelo": 
 DISCLAIMER = ("Herramienta de apoyo al triaje. NO es un diagnóstico: la decisión clínica y, en su caso, "
               "la biopsia corresponden al profesional sanitario.")
 RISK_TEXT = {
-    "low": "Riesgo bajo. Seguimiento habitual; reevaluar si la lesión cambia.",
-    "medium": "Riesgo intermedio. Se recomienda derivación a dermatología para valoración.",
-    "high": "Riesgo alto. Se recomienda derivación preferente a dermatología/oncología.",
+    "low": "Seguimiento habitual; reevaluar si la lesión cambia de tamaño, forma o color.",
+    "medium": "Se recomienda derivación a dermatología para valoración.",
+    "high": "Se recomienda derivación preferente a dermatología/oncología.",
 }
 
 app = FastAPI(
