@@ -32,6 +32,9 @@ htmlcov/
 *.ckpt
 data/raw/
 data/processed/
+# Modelo de producción descargado de Kaggle (solo se versiona el README)
+models/*
+!models/README.md
 /datasets/
 !**/.gitkeep
 

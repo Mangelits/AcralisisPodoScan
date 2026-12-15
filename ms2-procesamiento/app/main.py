@@ -1,57 +1,65 @@
-"""MS2 · Procesamiento de imagen e IA.
+"""MS2 · Preprocesado de imagen.
 
-Expone, según el contrato (tarea 1.4):
-  - POST /analyze  -> recibe una imagen y devuelve riesgo, probabilidad,
-                      rasgos clínicos y máscara de segmentación.
+Endpoint:
+  - POST /preprocess  {image_id, img_size, cache_size, crop_margin}
+      → tensor float32 (3, S, S) normalizado, listo para el modelo (base64 de los bytes en bruto),
+        información del recorte y una vista previa PNG del recorte centrado en la lesión.
 
-Por ahora es un stub: valida la imagen y devuelve una respuesta con la
-estructura del contrato. El preprocesamiento, la segmentación y el modelo
-CNN llegan en el bloque 3 (tareas 3.1-3.7).
+Usa `prepare_input`, la MISMA función con la que se verificó el entrenamiento (notebook 04):
+lo que ve el modelo en producción es idéntico a lo que vio al entrenar. Los parámetros
+(img_size, cache_size, crop_margin) los dicta la model card del modelo cargado en MS4.
 """
+import base64
+import io
 import os
+from pathlib import Path
 
-from fastapi import FastAPI, File, HTTPException, UploadFile
+import numpy as np
+from fastapi import FastAPI, HTTPException
+from PIL import Image
+from pydantic import BaseModel, Field
+
+from .preprocessing import prepare_input
+
+UPLOAD_DIR = Path(os.getenv("UPLOAD_DIR", "/data/uploads"))
 
 app = FastAPI(
-    title="Acralis AI · MS2 Procesamiento",
-    description="Preprocesamiento de imagen, segmentación y modelo de IA.",
-    version="0.0.1",
+    title="Acralis AI · MS2 Preprocesado",
+    description="Recorte centrado en la lesión y normalización idéntica al entrenamiento.",
+    version="1.0.0",
 )
 
-MODEL_VERSION = os.getenv("MODEL_VERSION", "0.0.0-dev")
-ALLOWED_TYPES = {"image/jpeg", "image/png"}
+
+class PreprocessRequest(BaseModel):
+    image_id: str = Field(pattern=r"^[a-zA-Z0-9]+$")
+    img_size: int = Field(224, ge=64, le=1024)
+    cache_size: int = Field(384, ge=64, le=2048)
+    crop_margin: float = Field(1.5, gt=0.5, le=5.0)
 
 
 @app.get("/health")
 def health() -> dict:
-    """Healthcheck del servicio."""
-    return {"status": "ok", "service": "ms2-procesamiento", "model_version": MODEL_VERSION}
+    return {"status": "ok", "service": "ms2-procesamiento", "upload_dir_readable": os.access(UPLOAD_DIR, os.R_OK)}
 
 
-@app.post("/analyze")
-async def analyze(image: UploadFile = File(...)) -> dict:
-    """Analiza una imagen de lesión acral (stub).
+@app.post("/preprocess")
+def preprocess(req: PreprocessRequest) -> dict:
+    path = UPLOAD_DIR / f"{req.image_id}.png"
+    if not path.exists():
+        raise HTTPException(404, "Imagen no encontrada en el almacenamiento de ingesta.")
+    image = Image.open(path)
+    x, info = prepare_input(image, req.img_size, req.cache_size, req.crop_margin)
 
-    Devuelve la estructura del contrato con la versión del modelo que la generó.
-    """
-    if image.content_type not in ALLOWED_TYPES:
-        raise HTTPException(
-            status_code=415,
-            detail=f"Formato no soportado: {image.content_type}. Usa JPEG o PNG.",
-        )
+    # Vista previa del recorte para el visor clínico (no se usa para inferir).
+    x0, y0, side = info.box
+    preview = image.convert("RGB").crop((x0, y0, x0 + side, y0 + side)).resize((256, 256), Image.LANCZOS)
+    buf = io.BytesIO()
+    preview.save(buf, format="PNG")
 
-    # TODO (bloque 3): preprocesar -> segmentar -> inferir con el modelo CNN.
     return {
-        "risk": None,              # "low" | "medium" | "high"
-        "probability": None,       # 0.0 - 1.0 (melanoma)
-        "features": {
-            "asymmetry": None,
-            "border": None,
-            "color_variety": None,
-            "parallel_ridges": None,
-            "hutchinson_sign": None,
-        },
-        "mask": None,              # máscara de segmentación (base64 / ref)
-        "model_version": MODEL_VERSION,
-        "source": "stub",
+        "image_id": req.image_id,
+        "tensor": {"dtype": "float32", "shape": list(x.shape),
+                   "data_b64": base64.b64encode(np.ascontiguousarray(x, dtype="<f4").tobytes()).decode()},
+        "crop": {"lesion_found": info.found, "bbox": info.bbox, "box": info.box},
+        "crop_preview_png_b64": base64.b64encode(buf.getvalue()).decode(),
     }

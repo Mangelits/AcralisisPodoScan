@@ -1,27 +1,34 @@
 # MS3 · Frontend
 
-Interfaz clínica accesible (WCAG 2.2 AA) construida con **Vite + JavaScript**.
+Interfaz clínica accesible (WCAG 2.2 AA) en **Vite + JavaScript** sin framework. En Docker se
+sirve como estáticos con **nginx** (sin root), que además hace de proxy de `/api` hacia el
+orquestador: mismo origen, sin CORS.
 
-Se despliega en **Firebase Hosting** (gratuito, plan Spark) y usa Firebase
-Authentication, Firestore y Cloud Storage.
+## Funcionalidad
 
-## Funcionalidad (bloque 6 del plan)
+- **Nuevo análisis:** código de paciente seudonimizado, localización, subida por clic o arrastre
+  con vista previa y guía de captura.
+- **Resultado:** nivel de riesgo con icono + texto + color (nunca solo color), probabilidad
+  calibrada, barra con los umbrales del modelo y **la misma información en tabla**, avisos de
+  calidad de imagen, región analizada, paquete de derivación con marcadores genómicos e informe
+  imprimible.
+- **Historial** filtrable por paciente, con **evolución longitudinal** (gráfico + resumen textual).
+- **Sobre el modelo:** versión, métricas de validación cruzada y hold-out con IC95, limitaciones.
+  Avisa si el modelo cargado es de prueba.
+- Estado del sistema en vivo (`/api/health`).
 
-- Autenticación con roles podólogo/oncólogo (6.1).
-- Gestión de pacientes seudonimizados (6.2).
-- Subida de imagen con guía de captura (6.3).
-- Visor de resultados: riesgo, probabilidad, rasgos y mapa de calor (6.4).
-- Accesibilidad WCAG 2.2 AA y modo oscuro (6.5, 6.6).
+## Accesibilidad
+
+Landmarks semánticos y enlace para saltar al contenido · etiquetas en todos los campos ·
+regiones `aria-live` para el estado y los resultados · errores con `role="alert"` · foco
+visible · objetivos táctiles ≥ 44 px · modo oscuro y claro (respeta `prefers-color-scheme`) ·
+`prefers-reduced-motion` · contraste ≥ 4,5:1 medido en ambos temas · estilos de impresión.
 
 ## Desarrollo
 
-Se levanta junto al resto con `docker compose up` desde la raíz. En local:
-
 ```bash
 npm install
-npm run dev
+npm run dev      # http://localhost:5173 · /api → http://localhost:8000
 ```
 
-Abre http://localhost:5173
-
-> Estado: **esqueleto**. Las vistas se implementan en el bloque 6 del plan.
+En Docker (`docker compose up --build`) queda en http://localhost:5173.

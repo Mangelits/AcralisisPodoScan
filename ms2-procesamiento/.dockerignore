@@ -1,11 +1,5 @@
 __pycache__/
-*.py[cod]
-.venv/
-venv/
+*.pyc
 .pytest_cache/
-.ruff_cache/
-.mypy_cache/
-.env
-data/
-*.pt
-*.pth
+tests/
+.venv/
