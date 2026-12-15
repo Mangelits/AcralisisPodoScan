@@ -26,7 +26,7 @@ Navegador ─► MS3 Frontend (nginx) ─► Orquestador ─┬─► MS1 Ingest
 |---|---|---|---|
 | **MS1 · Ingesta** | Recibe la imagen; valida formato real y resolución, mide la calidad (exposición, enfoque), elimina el EXIF; marcadores genómicos | FastAPI · OpenCV | 8001 |
 | **MS2 · Preprocesado** | Recorte centrado en la lesión y normalización **idénticos al entrenamiento** | FastAPI · OpenCV · Pillow | 8002 |
-| **MS4 · Modelo propio** | Ensemble de 5 EfficientNet-B0 + TTA en **ONNX**; calibración y umbrales desde la *model card* | FastAPI · ONNX Runtime | 8004 |
+| **MS4 · Modelo propio** | Ensemble de 5 EfficientNet-B0 + TTA en **ONNX**; calibración y umbrales desde la *model card*; mapa de calor (CAM) | FastAPI · ONNX Runtime | 8004 |
 | **Orquestador** | API Gateway: encadena 1 → 2 → 4, paquete de derivación, persistencia | FastAPI · httpx · Firestore | 8000 |
 | **MS3 · Frontend** | Interfaz clínica accesible (WCAG 2.2 AA), modo oscuro/claro | Vite · JS · nginx | 5173 |
 | **Firebase** | Firestore (historial de análisis), emuladores en local | Firebase Emulator Suite | 4000 |
@@ -61,6 +61,9 @@ siguiendo un **protocolo de evaluación fijado antes de entrenar**: [`docs/evalu
   **agrupada por paciente**; regla de una desviación típica → gana **EfficientNet-B0 a 224 px**, el más simple.
 - **Calibración:** escalado de Platt con predicciones *out-of-fold*. Umbrales: derivación (sensibilidad ≥ 0,95)
   y riesgo alto (especificidad ≥ 0,95).
+- **Explicabilidad:** mapa de calor **CAM exacto** del ensemble, calculado en MS4 a partir del propio ONNX
+  (sin reentrenar): cada región de la lesión muestra cuánto empuja hacia melanoma, y la suma de todas da la
+  puntuación del modelo. Se superpone en el informe con resumen textual y reparto por zonas.
 - **Producción:** ensemble de los 5 modelos de la CV + TTA de 4 volteos, exportado a ONNX. Latencia ~0,2 s de modelo y ~0,3 s por análisis completo en CPU.
 
 ### Resultados

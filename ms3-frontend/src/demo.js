@@ -15,6 +15,15 @@ const MARKERS = {
 const history = [];
 const delay = (ms) => new Promise((r) => setTimeout(r, ms));
 
+// Mancha gaussiana desplazada del centro: solo para ver el aspecto del mapa de calor.
+function fakeCam(probability) {
+  const n = 7, amp = (probability - 0.15) * 30, grid = [];
+  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) {
+    grid.push(Math.round(amp * Math.exp(-((r - 2.5) ** 2 + (c - 3.8) ** 2) / 3) * 1000) / 1000);
+  }
+  return { grid, shape: [n, n], positive_max: Math.max(0, ...grid), method: "demo" };
+}
+
 function fakeAnalysis({ patient_code, site, probability, previewUrl, created_at }) {
   const risk = probability >= THRESHOLDS.high ? "high" : probability >= THRESHOLDS.referral ? "medium" : "low";
   const message = {
@@ -31,6 +40,7 @@ function fakeAnalysis({ patient_code, site, probability, previewUrl, created_at 
     crop: { lesion_found: true },
     crop_preview_url: previewUrl || null,
     result: { probability, risk, refer: risk !== "low", message, thresholds: THRESHOLDS },
+    explanation: fakeCam(probability),
     referral: risk !== "low" ? { recommended: true, priority: risk === "high" ? "preferente" : "ordinaria", genomic_markers: MARKERS } : null,
     model_version: "demo",
     timings: { total_ms: 320 },

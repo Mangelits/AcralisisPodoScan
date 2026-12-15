@@ -38,4 +38,6 @@ Fechas tomadas del historial de git (`main`). Cada cambio entró por *pull reque
 | 15 tests de punta a punta, incluida **paridad numérica** con el notebook | Demostrar que el sistema reproduce el modelo entrenado |
 | **MS3** frontend accesible con nginx (proxy `/api`) | Interfaz clínica utilizable y conforme a WCAG 2.2 AA |
 | PR #11 integrada en `main` | Entrega del sistema completo |
+| **Mapa de calor CAM** exacto en MS4 y superpuesto en el informe | Explicabilidad: ver dónde se fija el modelo, sin reentrenar |
+| Modelo final de Kaggle instalado; cifras reales en la documentación | Cierre de la evaluación (CV 896: AUC 0,984, sens 0,926) |
 | Modo demo del frontend, guía de Docker, README y material de la defensa | Desarrollo visual sin backend y documentación final |

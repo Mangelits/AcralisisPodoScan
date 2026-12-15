@@ -40,6 +40,20 @@ aportan una mejora distinguible del azar de la partición.
 | Exportación ONNX + `model_card.json` + imágenes de paridad | Servir sin PyTorch y comprobar que producción reproduce el notebook (diferencia de logit ~3·10⁻⁷) |
 | Caché PNG (sin pérdidas) en vez de JPEG | Que el camino de entrenamiento sea bit a bit el de inferencia |
 
+## Explicabilidad: mapa de calor CAM (sin reentrenar)
+
+EfficientNet termina en *Global Average Pooling* → capa lineal. Por eso, para cada modelo *m* y vista
+de TTA *v*: `logit = w·media(A) + b = media(w·A) + b`, donde *A* son los mapas de características
+finales (1280 × 7 × 7). El mapa `w·A`, deshaciendo el volteo de cada vista y promediando como el
+ensemble, es una **descomposición exacta del logit por regiones**.
+
+- Se calcula en MS4 añadiendo esos mapas como salidas del **mismo** grafo ONNX desplegado y leyendo
+  los pesos del clasificador (`ms4-modelo/app/cam.py`). No cambia el modelo ni sus métricas.
+- **Validado:** en las 8 imágenes de paridad, `media(CAM) + media(b)` reproduce el logit exacto; y
+  la vista 0 de la imagen volteada coincide con la vista 1 de la original (orden de vistas correcto).
+- Coste: ninguno apreciable (latencia del modelo ~230 ms, igual que sin mapa).
+- Uso: mostrar si el modelo mira la lesión y no el fondo o el borde (control visual del atajo de recorte).
+
 ## Configuración final
 
 | Parámetro | Valor |

@@ -8,7 +8,8 @@ codifica aquí: cambiar de modelo = cambiar la carpeta MODEL_DIR.
 Endpoints:
   - GET  /health       estado y versión del modelo cargado
   - GET  /model-card   model card completa (métricas, límites, umbrales)
-  - POST /predict      tensor preprocesado (MS2) → logit, probabilidad calibrada y nivel de riesgo
+  - POST /predict      tensor preprocesado (MS2) → logit, probabilidad calibrada, nivel de riesgo
+                       y mapa de calor (CAM exacto, ver cam.py)
 """
 import base64
 import json
@@ -18,8 +19,11 @@ import time
 from pathlib import Path
 
 import numpy as np
+import onnx
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
+
+from .cam import add_cam_outputs, compute_cam
 
 MODEL_DIR = Path(os.getenv("MODEL_DIR", "/models"))
 
@@ -39,20 +43,65 @@ class Model:
         self.card = json.loads((model_dir / "model_card.json").read_text(encoding="utf-8"))
         opts = ort.SessionOptions()
         opts.intra_op_num_threads = int(os.getenv("ORT_THREADS", "0"))  # 0 = todos los núcleos
-        self.session = ort.InferenceSession(str(model_dir / "acralis_model.onnx"), opts,
-                                            providers=["CPUExecutionProvider"])
+        onnx_path = model_dir / "acralis_model.onnx"
+        # Mapa de calor (CAM): el mismo grafo con los mapas de características finales como salidas
+        # extra. Si el grafo no tiene la estructura esperada, se sirve sin mapa de calor.
+        self.taps, self.cam_error = [], None
+        try:
+            graph, self.taps = add_cam_outputs(onnx.load(str(onnx_path)))
+            source = graph.SerializeToString()
+        except Exception as e:
+            self.cam_error, source = f"{type(e).__name__}: {e}", str(onnx_path)
+        self.session = ort.InferenceSession(source, opts, providers=["CPUExecutionProvider"])
         self.input_name = self.session.get_inputs()[0].name
+        self.output_name = self.session.get_outputs()[0].name
         self.img_size = int(self.card["input"]["img_size"])
         self.a = float(self.card["calibration"]["a"])
         self.b = float(self.card["calibration"]["b"])
         self.t_referral = float(self.card["thresholds"]["referral"])
         self.t_high = float(self.card["thresholds"]["high"])
 
-    def predict(self, x: np.ndarray) -> dict:
-        logit = float(self.session.run(None, {self.input_name: x[None]})[0].reshape(-1)[0])
+    def predict(self, x: np.ndarray, explain: bool = True) -> dict:
+        names = [self.output_name] + ([t.feature for t in self.taps] if explain and self.taps else [])
+        out = self.session.run(names, {self.input_name: x[None]})
+        logit = float(out[0].reshape(-1)[0])
         p = 1.0 / (1.0 + math.exp(-(self.a * logit + self.b)))
         risk = "high" if p >= self.t_high else "medium" if p >= self.t_referral else "low"
-        return {"logit": logit, "probability": p, "risk": risk, "refer": p >= self.t_referral}
+        result = {"logit": logit, "probability": p, "risk": risk, "refer": p >= self.t_referral, "cam": None}
+        if len(names) > 1:
+            cam, _ = compute_cam(dict(zip(names[1:], out[1:])), self.taps)
+            result["cam"] = describe_cam(cam)
+        return result
+
+
+ZONES = [["superior izquierda", "superior", "superior derecha"],
+         ["izquierda", "central", "derecha"],
+         ["inferior izquierda", "inferior", "inferior derecha"]]
+
+
+def describe_cam(cam: np.ndarray) -> dict:
+    """Mapa (contribución de cada región al logit) + resumen textual de dónde está la evidencia."""
+    pos = np.clip(cam, 0, None)
+    total = float(pos.sum())
+    rows = np.array_split(np.arange(cam.shape[0]), 3)
+    cols = np.array_split(np.arange(cam.shape[1]), 3)
+    mass = np.array([[pos[np.ix_(r, c)].sum() for c in cols] for r in rows])
+    if total > 1e-6:
+        i, j = np.unravel_index(mass.argmax(), mass.shape)
+        top_zone, central = ZONES[i][j], float(mass[1, 1] / total)
+        top_share = float(mass[i, j] / total)
+    else:
+        top_zone, central, top_share = None, 0.0, 0.0
+    return {
+        "grid": np.round(cam, 3).reshape(-1).tolist(),   # fila a fila (Firestore no admite listas anidadas)
+        "shape": list(cam.shape),
+        "positive_max": float(pos.max()),
+        "negative_min": float(cam.min()),
+        "top_zone": top_zone,
+        "top_zone_share": round(top_share, 3),
+        "central_share": round(central, 3),
+        "method": "CAM exacto del ensemble (5 modelos × 4 volteos); suma = logit",
+    }
 
 
 MODEL: Model | None = None
@@ -79,7 +128,8 @@ def health() -> dict:
     if MODEL is None:
         return {"status": "degraded", "service": "ms4-modelo", "model_loaded": False, "error": LOAD_ERROR}
     return {"status": "ok", "service": "ms4-modelo", "model_loaded": True,
-            "model_version": MODEL.card["version"], "candidate": MODEL.card.get("candidate")}
+            "model_version": MODEL.card["version"], "candidate": MODEL.card.get("candidate"),
+            "heatmap": bool(MODEL.taps), "heatmap_error": MODEL.cam_error}
 
 
 @app.get("/model-card")
@@ -95,6 +145,7 @@ class Tensor(BaseModel):
 
 class PredictRequest(BaseModel):
     tensor: Tensor
+    explain: bool = True   # devolver el mapa de calor (CAM)
 
 
 @app.post("/predict")
@@ -109,7 +160,7 @@ def predict(req: PredictRequest) -> dict:
     except ValueError:
         raise HTTPException(422, "Los datos del tensor no coinciden con su forma.") from None
     t0 = time.perf_counter()
-    out = model.predict(x)
+    out = model.predict(x, explain=req.explain)
     card = model.card
     return {
         **out,

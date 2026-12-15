@@ -10,6 +10,7 @@ Código: `ms3-frontend/` (Vite + JavaScript sin framework; nginx en producción)
 | Aviso permanente | "Herramienta de apoyo al triaje. No diagnostica." |
 | Nuevo análisis | Código de paciente (seudónimo), localización (planta, palma, uña, otra), subida por clic o arrastre con vista previa, **guía de captura**, botón Limpiar |
 | Resultado | Nivel de riesgo (icono + texto + color), probabilidad calibrada, derivación sí/no, barra con los dos umbrales **y la misma información en tabla**, avisos de calidad de imagen, región analizada, datos del análisis, **paquete de derivación** con marcadores genómicos, informe imprimible |
+| **¿Dónde se fija el modelo?** | **Mapa de calor (CAM)** superpuesto a la región analizada, con botón para mostrarlo/ocultarlo, leyenda, **resumen textual** ("la evidencia se concentra en la zona central, 28 %") y **tabla de reparto por zonas** 3×3 como alternativa al color |
 | Historial | Tabla filtrable por paciente; con filtro, **gráfico de evolución** de la probabilidad en el tiempo y resumen textual del cambio |
 | Sobre el modelo | Versión, arquitectura, datos, métricas de CV y hold-out con IC95, limitaciones; aviso si el modelo es de prueba |
 | Modo demo | `?demo`: respuestas simuladas, señalizado con un banner (para desarrollo y como plan B en la demo) |

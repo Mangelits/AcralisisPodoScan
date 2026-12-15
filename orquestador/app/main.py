@@ -132,6 +132,7 @@ async def analyze(image: UploadFile = File(...),
             "message": RISK_TEXT[pred["risk"]],
             "thresholds": pred["thresholds"],
         },
+        "explanation": pred.get("cam"),   # mapa de calor (CAM) sobre la región analizada
         "referral": referral,
         "model_version": pred["model_version"],
         "timings": timings,

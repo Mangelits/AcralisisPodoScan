@@ -18,6 +18,12 @@ Son probabilidades **calibradas** y la prevalencia es ~15 %. El umbral se fijó 
 de los melanomas en validación: en triaje compensa derivar aunque el riesgo sea moderado. Con esos
 umbrales, el 93 % de los benignos queda en "bajo" y el 95 % de los melanomas en "alto".
 
+**¿Cómo sabes en qué se fija el modelo?**
+Con un **mapa de calor CAM exacto**: como EfficientNet acaba en un promedio global seguido de una
+capa lineal, el logit se descompone exactamente en la contribución de cada región de la imagen.
+Lo calculo en MS4 desde el propio ONNX (sin reentrenar) y la suma del mapa reproduce la puntuación
+del modelo. En la demo se ve que la evidencia se concentra en la lesión, no en el borde.
+
 **¿Por qué no usaste el test del paper como evaluación principal?**
 Tiene solo 8 pacientes con melanoma: un paciente mueve la sensibilidad ~12 puntos. Lo uso como
 hold-out **una sola vez**; la cifra principal es la CV 5×3 por paciente, donde pasan los 24.

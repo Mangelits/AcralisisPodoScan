@@ -8,7 +8,7 @@ Detalle técnico: [`../architecture.md`](../architecture.md) · Docker: [`../doc
 |---|---|---|
 | **Ingesta** | MS1 `ms1-ingesta` | Recibe la imagen, comprueba el formato real (no la extensión), tamaño ≤ 15 MB y resolución ≥ 224 px, mide brillo y nitidez (avisos de captura), elimina EXIF, guarda PNG en el volumen compartido. Sirve los marcadores genómicos del paquete de derivación |
 | **Preprocesado** | MS2 `ms2-procesamiento` | `prepare_input`: recorte centrado en la lesión + redimensionado + normalización, **el mismo código** que el entrenamiento. Devuelve el tensor y una vista previa del recorte |
-| **Modelo propio** | MS4 `ms4-modelo` | Carga `acralis_model.onnx` + `model_card.json`; devuelve logit, probabilidad calibrada, nivel de riesgo y versión del modelo |
+| **Modelo propio** | MS4 `ms4-modelo` | Carga `acralis_model.onnx` + `model_card.json`; devuelve logit, probabilidad calibrada, nivel de riesgo, versión del modelo y **mapa de calor CAM** (`app/cam.py`) |
 | **Orquestador** | `orquestador` | Único punto de entrada; encadena MS1 → MS2 → MS4, añade el paquete de derivación, guarda en Firestore y traduce errores |
 | Frontend | MS3 `ms3-frontend` | Interfaz clínica; nginx sirve la web y reenvía `/api` al orquestador |
 | Datos | Firebase (emulador) | Firestore, colección `analyses` (historial longitudinal) |
