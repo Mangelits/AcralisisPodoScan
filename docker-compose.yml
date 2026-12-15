@@ -1,55 +1,83 @@
-# === Acralis AI · orquestación local de desarrollo ===
-# Levanta los tres microservicios + los emuladores de Firebase con un solo comando:
+# === Acralis AI · orquestación de microservicios ===
+# Levanta todo el sistema con un solo comando (desde la raíz del repo):
 #   docker compose up --build
 #
-# Puertos expuestos en el host:
-#   MS1 (ingesta)          -> http://localhost:8001
-#   MS2 (procesamiento/IA) -> http://localhost:8002
-#   MS3 (frontend Vite)    -> http://localhost:5173
-#   Firebase Emulator UI   -> http://localhost:4000
+#   Frontend (MS3)          -> http://localhost:5173
+#   Orquestador (API)       -> http://localhost:8000/api/health   · docs: http://localhost:8000/docs
+#   Firebase Emulator UI    -> http://localhost:4000
+#   MS1 / MS2 / MS4 (docs)  -> http://localhost:8001/docs · :8002/docs · :8004/docs (solo en 127.0.0.1)
+#
+# El modelo entrenado en Kaggle (notebooks/04) se coloca en ./models/ (ver models/README.md).
+
+x-python-service: &python-service
+  restart: unless-stopped
+  env_file:
+    - path: .env
+      required: false
 
 services:
   ms1-ingesta:
+    <<: *python-service
     build: ./ms1-ingesta
     container_name: acralis-ms1
-    ports:
-      - "8001:8001"
-    env_file:
-      - .env
+    ports: ["127.0.0.1:8001:8001"]
+    environment:
+      UPLOAD_DIR: /data/uploads
     volumes:
-      - ./ms1-ingesta:/app
-    command: uvicorn app.main:app --host 0.0.0.0 --port 8001 --reload
-    depends_on:
-      - firebase-emulators
+      - uploads:/data/uploads
 
   ms2-procesamiento:
+    <<: *python-service
     build: ./ms2-procesamiento
     container_name: acralis-ms2
-    ports:
-      - "8002:8002"
-    env_file:
-      - .env
+    ports: ["127.0.0.1:8002:8002"]
+    environment:
+      UPLOAD_DIR: /data/uploads
     volumes:
-      - ./ms2-procesamiento:/app
-    command: uvicorn app.main:app --host 0.0.0.0 --port 8002 --reload
+      - uploads:/data/uploads:ro
+
+  ms4-modelo:
+    <<: *python-service
+    build: ./ms4-modelo
+    container_name: acralis-ms4
+    ports: ["127.0.0.1:8004:8004"]
+    environment:
+      MODEL_DIR: /models
+    volumes:
+      - ./models:/models:ro
+
+  orquestador:
+    <<: *python-service
+    build: ./orquestador
+    container_name: acralis-orquestador
+    ports: ["8000:8000"]
+    environment:
+      MS1_URL: http://ms1-ingesta:8001
+      MS2_URL: http://ms2-procesamiento:8002
+      MS4_URL: http://ms4-modelo:8004
+      FIRESTORE_EMULATOR_HOST: firebase-emulators:8080
+      FIREBASE_PROJECT_ID: ${FIREBASE_PROJECT_ID:-acralis-dev}
+      CORS_ORIGINS: http://localhost:5173,http://127.0.0.1:5173
     depends_on:
-      - firebase-emulators
+      ms1-ingesta: {condition: service_healthy}
+      ms2-procesamiento: {condition: service_healthy}
+      ms4-modelo: {condition: service_healthy}
+      firebase-emulators: {condition: service_healthy}
 
   ms3-frontend:
     build: ./ms3-frontend
     container_name: acralis-ms3
-    ports:
-      - "5173:5173"
-    env_file:
-      - .env
-    volumes:
-      - ./ms3-frontend:/app
-      - /app/node_modules
-    command: npm run dev -- --host 0.0.0.0
+    restart: unless-stopped
+    ports: ["5173:5173"]
+    environment:
+      VITE_API_URL: http://localhost:8000
+    depends_on:
+      orquestador: {condition: service_healthy}
 
   firebase-emulators:
     build: ./infra/firebase
     container_name: acralis-firebase
+    restart: unless-stopped
     ports:
       - "4000:4000"   # Emulator UI
       - "8080:8080"   # Firestore
@@ -57,9 +85,19 @@ services:
       - "9199:9199"   # Storage
     volumes:
       - ./infra/firebase:/firebase
-      - ./infra/firebase/emulator-data:/firebase/emulator-data
     working_dir: /firebase
     command: >
-      firebase emulators:start
-      --project ${FIREBASE_PROJECT_ID:-acralis-dev}
-      --import=./emulator-data --export-on-exit=./emulator-data
+      sh -c "mkdir -p emulator-data && firebase emulators:start
+      --project $${FIREBASE_PROJECT_ID:-acralis-dev}
+      --import=./emulator-data --export-on-exit=./emulator-data"
+    environment:
+      FIREBASE_PROJECT_ID: ${FIREBASE_PROJECT_ID:-acralis-dev}
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:8080').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      start_period: 40s
+      retries: 10
+
+volumes:
+  uploads:
