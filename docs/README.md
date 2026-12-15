@@ -1,11 +1,10 @@
 # docs · Documentación
 
-Documentación del proyecto Acralis AI.
-
-- `architecture.md` — arquitectura de microservicios (C4), flujo de datos y
-  decisiones técnicas (tarea 1.5).
-- `adr/` — *Architecture Decision Records*: decisiones técnicas breves.
-- `contracts/` — contratos OpenAPI entre microservicios (tarea 1.4).
-
-> La documentación de arquitectura se desarrolla formalmente en la tarea 1.5
-> (Sprint 11). Estos ficheros son el punto de partida.
+| Documento | Contenido |
+|---|---|
+| [architecture.md](architecture.md) | Microservicios, flujo de un análisis, decisiones técnicas, modelo de datos |
+| [docker.md](docker.md) | Docker explicado desde cero y comandos del proyecto |
+| [evaluation.md](evaluation.md) | Protocolo de evaluación (fijado antes de entrenar el modelo final) |
+| [datasets.md](datasets.md) | Inventario de datasets, licencias y sesgos |
+| [adr/](adr/) | *Architecture Decision Records* |
+| [defensa/](defensa/) | Material fuente para la memoria y la presentación |

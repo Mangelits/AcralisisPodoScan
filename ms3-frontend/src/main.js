@@ -2,8 +2,11 @@
 // Habla solo con el orquestador (/api). Todo el texto que llega del servidor se inserta con
 // textContent (nunca innerHTML) para evitar inyección de HTML.
 import "./styles.css";
+import { demoApi } from "./demo.js";
 
 const API = (import.meta.env.VITE_API_URL || "").replace(/\/$/, "") + "/api";
+// Modo demo: ?demo en la URL o VITE_DEMO=1. Permite ver la interfaz sin backend.
+const DEMO = new URLSearchParams(location.search).has("demo") || import.meta.env.VITE_DEMO === "1";
 const RISK = {
   low: { label: "Riesgo bajo", short: "Bajo" },
   medium: { label: "Riesgo intermedio", short: "Intermedio" },
@@ -40,6 +43,7 @@ const RISK_ICON = {
 };
 
 async function api(path, options) {
+  if (DEMO) return demoApi(path, options);
   let res;
   try {
     res = await fetch(API + path, options);
@@ -201,14 +205,12 @@ function renderResult(a) {
       h("ul", {}, a.quality.warnings.map((w) => h("li", {}, w)))));
   }
 
-  const crop = h("figure", { style: "margin:0" },
-    h("img", { class: "crop", src: `data:image/png;base64,${a.crop_preview_png_b64}`,
-               alt: a.crop.lesion_found ? "Recorte centrado en la lesión que ha analizado el modelo"
-                                        : "Recorte central de la imagen (no se localizó la lesión con claridad)" }),
-    h("figcaption", { class: "figcaption" }, a.crop.lesion_found ? "Región analizada" : "Región analizada · lesión no localizada, se usa el centro"));
+  const cropSrc = a.crop_preview_url || (a.crop_preview_png_b64 ? `data:image/png;base64,${a.crop_preview_png_b64}` : null);
+  children.push(explanationSection(a, cropSrc));
   const kv = [["Paciente", a.patient_code || "—"], ["Localización", SITE[a.site] || a.site], ["Fecha", fmtDate(a.created_at)]];
-  children.push(h("div", { class: "result-grid" }, crop,
-    h("div", {}, h("table", {}, h("tbody", {}, kv.map(([k, v]) => h("tr", {}, h("th", { scope: "row" }, k), h("td", {}, v))))))));
+  children.push(h("table", { class: "kv-table" },
+    h("caption", { class: "visually-hidden" }, "Datos del análisis"),
+    h("tbody", {}, kv.map(([k, v]) => h("tr", {}, h("th", { scope: "row" }, k), h("td", {}, v))))));
 
   if (a.referral) {
     const m = a.referral.genomic_markers;
@@ -232,6 +234,89 @@ function renderResult(a) {
   $("#result-empty").hidden = true;
   $("#result-title").focus?.();
   $("#result").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
+}
+
+// ---------------- Mapa de calor (explicabilidad) ----------------
+const ZONE_NAMES = [["Superior izquierda", "Superior", "Superior derecha"],
+                    ["Izquierda", "Central", "Derecha"],
+                    ["Inferior izquierda", "Inferior", "Inferior derecha"]];
+
+/** Reparto de la evidencia positiva (hacia melanoma) en una rejilla 3×3. */
+function zoneShares(grid, [rows, cols]) {
+  const split = (n) => [0, 1, 2].map((k) => [Math.round((k * n) / 3), Math.round(((k + 1) * n) / 3)]);
+  const R = split(rows), C = split(cols);
+  const mass = R.map(([r0, r1]) => C.map(([c0, c1]) => {
+    let s = 0;
+    for (let r = r0; r < r1; r++) for (let c = c0; c < c1; c++) s += Math.max(0, grid[r * cols + c]);
+    return s;
+  }));
+  const total = mass.flat().reduce((x, y) => x + y, 0);
+  return total > 1e-6 ? mass.map((row) => row.map((v) => v / total)) : null;
+}
+
+/** Pinta la rejilla CAM en un canvas pequeño; el navegador lo amplía suavizado (interpolación bilineal). */
+function heatmapCanvas(grid, [rows, cols], scale) {
+  const canvas = h("canvas", { class: "heatmap", width: cols, height: rows, "aria-hidden": "true" });
+  const ctx = canvas.getContext("2d");
+  const img = ctx.createImageData(cols, rows);
+  grid.forEach((v, i) => {
+    const t = Math.min(1, Math.max(0, v / scale)) ** 1.6;  // solo evidencia hacia melanoma; realza los picos
+    img.data[i * 4] = 255;                                  // rojo → amarillo según intensidad
+    img.data[i * 4 + 1] = Math.round(40 + 180 * t);
+    img.data[i * 4 + 2] = Math.round(30 * (1 - t));
+    img.data[i * 4 + 3] = Math.round(170 * t);
+  });
+  ctx.putImageData(img, 0, 0);
+  return canvas;
+}
+
+function explanationSection(a, cropSrc) {
+  const e = a.explanation;
+  if (!cropSrc) return h("p", { class: "help" }, "Sin vista previa de la región analizada.");
+  const alt = a.crop.lesion_found ? "Recorte centrado en la lesión que ha analizado el modelo"
+                                  : "Recorte central de la imagen (no se localizó la lesión con claridad)";
+  const frame = h("div", { class: "heatmap-frame" }, h("img", { class: "crop", src: cropSrc, alt }));
+  const figure = h("figure", { class: "heatmap-figure" }, frame,
+    h("figcaption", { class: "figcaption" }, a.crop.lesion_found ? "Región analizada por el modelo" : "Región analizada · lesión no localizada, se usa el centro"));
+  if (!e) return h("div", { class: "explain" }, figure);
+
+  const shares = zoneShares(e.grid, e.shape);
+  const strong = shares && e.positive_max >= 0.5;
+  // Con evidencia clara se normaliza contra el máximo de la imagen (muestra dónde se concentra);
+  // sin ella, contra una escala fija, para que un caso benigno no "se encienda" por ruido.
+  const overlay = heatmapCanvas(e.grid, e.shape, strong ? e.positive_max : Math.max(e.positive_max, 3));
+  frame.append(overlay);
+  const toggle = h("button", { class: "btn btn-ghost btn-small", type: "button", "aria-pressed": "true",
+    onclick: () => {
+      const on = toggle.getAttribute("aria-pressed") !== "true";
+      toggle.setAttribute("aria-pressed", String(on));
+      overlay.hidden = !on;
+      toggle.textContent = on ? "Ocultar mapa de calor" : "Mostrar mapa de calor";
+    } }, "Ocultar mapa de calor");
+
+  let summary;
+  if (!strong) {
+    summary = "Ninguna región de la imagen aporta evidencia relevante hacia melanoma: la decisión se apoya en rasgos de lesión benigna.";
+  } else {
+    const flat = shares.flat().map((v, k) => [v, k]).sort((x, y) => y[0] - x[0]);
+    const [v0, k0] = flat[0];
+    summary = `La evidencia hacia melanoma se concentra en la zona ${ZONE_NAMES[Math.floor(k0 / 3)][k0 % 3].toLowerCase()} ` +
+      `(${pct(v0, 0)} del total). Zona central: ${pct(shares[1][1], 0)}.`;
+  }
+  const table = shares ? h("details", { class: "zones" },
+    h("summary", {}, "Ver reparto por zonas"),
+    h("table", {},
+      h("caption", { class: "visually-hidden" }, "Porcentaje de la evidencia hacia melanoma en cada zona de la región analizada"),
+      h("tbody", {}, shares.map((row, i) => h("tr", {}, row.map((v, j) =>
+        h("td", { class: "num", "aria-label": `${ZONE_NAMES[i][j]}: ${pct(v, 0)}` }, pct(v, 0)))))))) : "";
+
+  return h("div", { class: "explain" }, figure,
+    h("div", {},
+      h("h3", { style: "margin-top:0" }, "¿Dónde se fija el modelo?"),
+      h("p", {}, summary),
+      h("p", { class: "legend-bar", "aria-hidden": "true" }, h("span", {}, "menos"), h("span", { class: "legend-gradient" }), h("span", {}, "más evidencia")),
+      h("p", { class: "help" }, "Mapa de activación (CAM) exacto del modelo: la suma de todas las zonas da su puntuación. Orientativo; no sustituye la valoración dermatoscópica."),
+      toggle, table));
 }
 
 // ---------------- Historial ----------------
@@ -326,6 +411,23 @@ async function loadModel() {
 }
 
 $("#result-title").setAttribute("tabindex", "-1");
+$("#reset").addEventListener("click", () => {
+  form.reset();
+  fileInput.value = "";
+  const preview = $("#image-preview");
+  preview.hidden = true; preview.removeAttribute("src"); preview.alt = "";
+  $("#dropzone-text").replaceChildren(h("strong", {}, "Elige una imagen"), " o arrástrala aquí",
+    h("span", { class: "help" }, "JPEG o PNG · mínimo 224 px · máximo 15 MB"));
+  submitBtn.disabled = true;
+  hideFormError();
+  $("#patient-code").focus();
+});
+
+if (DEMO) {
+  document.querySelector(".disclaimer-bar").after(h("p", { class: "demo-bar", role: "status" },
+    h("strong", {}, "Modo demostración. "), "Resultados simulados, sin conexión con los microservicios ni valor clínico."));
+}
+
 refreshStatus();
 loadHistory();
 loadModel();

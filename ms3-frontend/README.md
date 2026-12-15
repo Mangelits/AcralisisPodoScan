@@ -28,7 +28,8 @@ visible · objetivos táctiles ≥ 44 px · modo oscuro y claro (respeta `prefer
 
 ```bash
 npm install
-npm run dev      # http://localhost:5173 · /api → http://localhost:8000
+npm run dev      # http://localhost:5174 · /api → http://localhost:8000 (orquestador en Docker)
+# Sin backend: http://localhost:5174/?demo (respuestas simuladas)
 ```
 
 En Docker (`docker compose up --build`) queda en http://localhost:5173.
