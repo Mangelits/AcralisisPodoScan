@@ -14,6 +14,7 @@ from math import hypot
 
 import cv2
 import numpy as np
+from PIL import Image, ImageOps
 
 DETECT_SIZE = 256        # lado largo de la imagen reducida para detectar
 VIGNETTE_LEVEL = 30      # luminancia por debajo = viñeta negra del dermatoscopio
@@ -90,3 +91,24 @@ def lesion_crop(rgb: np.ndarray, margin: float = 1.5,
     y0 = int(round(min(max(cy - side / 2, 0), h - side)))
     crop = rgb[y0:y0 + side, x0:x0 + side]
     return crop, CropInfo(found=bbox is not None, bbox=bbox, box=(x0, y0, side))
+
+
+IMAGENET_MEAN = (0.485, 0.456, 0.406)
+IMAGENET_STD = (0.229, 0.224, 0.225)
+
+
+def prepare_input(image: Image.Image, img_size: int, cache_size: int = 384,
+                  margin: float = 1.5) -> tuple[np.ndarray, CropInfo]:
+    """Imagen tal como llega (PIL) → tensor float32 (3, img_size, img_size) normalizado.
+
+    Reproduce exactamente el camino del entrenamiento (notebook 04):
+    EXIF → RGB → lesion_crop → cache_size (LANCZOS) → img_size (BILINEAR) → /255 → ImageNet.
+    Es la función que usa el servicio de inferencia: no duplicar esta lógica en otro sitio.
+    """
+    rgb = np.asarray(ImageOps.exif_transpose(image).convert("RGB"))
+    crop, info = lesion_crop(rgb, margin=margin)
+    pil = Image.fromarray(crop).resize((cache_size, cache_size), Image.LANCZOS)
+    pil = pil.resize((img_size, img_size), Image.BILINEAR)
+    x = np.asarray(pil, dtype=np.float32) / 255.0
+    x = (x - np.array(IMAGENET_MEAN, dtype=np.float32)) / np.array(IMAGENET_STD, dtype=np.float32)
+    return x.transpose(2, 0, 1).copy(), info
