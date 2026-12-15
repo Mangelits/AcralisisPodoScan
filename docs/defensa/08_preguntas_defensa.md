@@ -1,7 +1,8 @@
 # 08 · Preguntas probables del tribunal
 
-**¿Tu modelo está sobreajustado? Tiene AUC 0,99.**
-No en el sentido clásico: la brecha train/validación es de 0,002–0,004, ningún paciente se
+**¿Tu modelo está sobreajustado? Tiene AUC 0,98.**
+No en el sentido clásico: la brecha train/validación es pequeña (AUC 1,0 vs 0,98–0,996), la pérdida
+de validación no repunta en las curvas de aprendizaje, ningún paciente se
 repite entre particiones y el umbral sale de predicciones *out-of-fold*. La caída al hold-out
 (0,915) se explica por cambio de distribución (las imágenes recortadas a mano son fáciles y
 abundan en train, no en test) y por tener solo 8 pacientes con melanoma en test. Por eso la cifra
