@@ -40,29 +40,82 @@ Comparación en este mismo test: v1 sensibilidad 0,75 · v3 (CV) 0,79–0,81 · 
 
 | Métrica | Media ± desv. | IC95 (rep 0, por paciente) |
 |---|---|---|
-| AUC | ⏳ | ⏳ |
-| Sensibilidad | ⏳ | ⏳ |
-| Especificidad | ⏳ | ⏳ |
-| Pacientes detectados (de 24) | ⏳ | — |
-| Brier (calibración cruzada) | ⏳ | — |
+| AUC | **0,984 ± 0,004** | 0,961–0,997 |
+| Sensibilidad | **0,926 ± 0,019** | 0,825–0,985 |
+| Especificidad | **0,950 ± 0,008** | 0,920–0,964 |
+| VPP | 0,767 ± 0,031 | — |
+| VPN | 0,986 ± 0,004 | — |
+| Pacientes con melanoma detectados | **23 / 24** (en las 3 repeticiones) | — |
+| AUC por fold (15 folds) | 0,980 ± 0,039 | — |
+| Brier (calibración cruzada) | **0,031** | — |
 
-Desglose por subgrupo / cámara / split del paper: ⏳ (`v4_final_report.json` → `f3.desgloses`).
-Referencia v3 (mismo protocolo de CV, sin TTA ni ensemble): AUC 0,982, sens 0,917, esp 0,943.
+Por repetición: AUC 0,984 / 0,980 / 0,989 · sensibilidad 0,919 / 0,949 / 0,912 ·
+especificidad 0,942 / 0,958 / 0,949 (estable: la cifra no depende del reparto).
+
+Referencia v3 (mismo protocolo de CV, sin TTA ni ensemble): AUC 0,982, sens 0,917, esp 0,943 →
+**v4 mejora sensibilidad (+0,9 pt) y especificidad (+0,7 pt)** con menos variabilidad entre repeticiones
+(desv. de sensibilidad 0,019 frente a 0,044).
+
+### Desgloses (F3, 3 repeticiones juntas)
+
+| Subgrupo | AUC | Sensibilidad | Especificidad |
+|---|---|---|---|
+| **Cámara estándar** (775 img, 66 melanomas) | **0,973** | **0,889** | 0,953 |
+| Recortada a mano (121 img, 70 melanomas) | 0,994 | 0,962 | 0,908 |
+| Pacientes del **test del paper** dentro de la CV | 0,938 | 0,798 | 0,950 |
+| Pacientes del train del paper dentro de la CV | 0,996 | 0,960 | 0,949 |
+
+| Tipo de lesión | Sensibilidad / especificidad |
+|---|---|
+| Melanoma acral **nodular** (ANM, 76 img) | sensibilidad **0,996** |
+| Melanoma acral **lentiginoso** (ALM, 60 img) | sensibilidad **0,839** ⚠️ |
+| Nevus juncional (ajb) / displásico juncional (ajd) | especificidad 0,956 / 0,949 |
+| Nevus compuesto (acb) / **displásico compuesto** (acd, 9 img) | especificidad 0,928 / **0,741** |
+
+| Cámara (resolución original) | AUC | Sensibilidad | Especificidad |
+|---|---|---|---|
+| 768×576 (440 img, 40 mel.) | 0,971 | 0,850 | 0,953 |
+| 3264×2448 (139 img, 9 mel.) | 0,933 | 0,889 | 0,962 |
+| 4032×3024 (110 img, 9 mel.) | 0,999 | 1,000 | 0,941 |
+| 2048×1536 (11 img, 8 mel.) | 0,991 | 0,958 | 0,667 |
+| 1920×1080 (75 img, 0 mel.) | — | — | 0,960 |
+| irregular / recortada (121 img, 70 mel.) | 0,994 | 0,962 | 0,908 |
+
+**Lecturas clave:**
+- El **ALM (lentiginoso, plano)** es el más difícil (sens 0,84) frente al nodular (0,996). Es
+  clínicamente relevante: el ALM es el subtipo más frecuente en el pie y el que más interesa
+  detectar pronto. Principal punto débil del modelo.
+- Los **nevus displásicos compuestos** generan más falsas alarmas (esp 0,74), lo esperable: son
+  los benignos que más se parecen al melanoma (y solo hay 9).
+- Los pacientes del test del paper son más difíciles también dentro de la CV (0,938): el hold-out
+  bajo no es mala suerte ni sobreajuste, son casos más difíciles.
+
+### Niveles de riesgo (OOF rep 0, probabilidad calibrada)
+
+| | Bajo | Intermedio | Alto |
+|---|---|---|---|
+| Benignos (760) | 709 (93,3 %) | 21 | 30 |
+| Melanomas (136) | 6 (4,4 %) | 1 | **129 (94,9 %)** |
+
+Umbrales: derivación p ≥ 0,057 · alto p ≥ 0,134. Son bajos porque la prevalencia de melanoma es
+~15 % y el objetivo es no dejar pasar melanomas: con una probabilidad calibrada del 6 % ya
+compensa derivar.
 
 ## ¿Hay overfitting? — análisis
 
 **No en el sentido clásico** (memorizar el entrenamiento y fallar con pacientes nuevos):
 
-1. **Brecha train/validación mínima:** AUC train 1,0 vs validación 0,996 (brecha 0,002–0,004).
-   Con sobreajuste la validación caería.
+1. **Brecha train/validación pequeña y estable:** AUC train 1,0 vs validación 0,996 en F1 y 0,982
+   en F3. En las **curvas de aprendizaje** (`resultados/figuras/02_curvas_aprendizaje.png`) la pérdida
+   de validación baja y se estabiliza sin repuntar al final: no hay sobreajuste con 20 épocas.
 2. **Sin fuga de pacientes:** ningún paciente está en dos particiones (comprobado con `assert`).
 3. **Sin overfitting de selección:** 3 candidatos fijados de antemano y regla 1-SE, que eligió el
-   **más simple** aunque B y C tuvieran AUC de validación algo mayores (0,9973 y 0,9978 frente a
-   0,9960): diferencias dentro del ruido.
+   **más simple**: los tres candidatos empataron en AUC OOF media por fold (**0,9976** los tres, SE ≈ 0,001),
+   así que más capacidad (B2, 288 px) o más regularización no aportan nada con estos datos.
 4. **Umbral y calibración** salen de predicciones *out-of-fold*; el test se miró **una vez**.
 5. Épocas fijas (20); la validación solo se **observa** (curvas), nunca decide.
 
-**Sí hay una caída CV (~0,99) → hold-out (0,915)**, explicada por:
+**Sí hay una caída CV (0,984) → hold-out (0,915)**, explicada por:
 
 1. **Cambio de distribución:** el subgrupo *recortada* es casi perfecto (AUC ≈ 1,0) y el
    *estándar* es más difícil (~0,91). En el train del paper el 69 % de los melanomas son
@@ -81,7 +134,7 @@ con melanoma**, no más ajuste; reentrenar para subir el hold-out sería sobreaj
 |---|---|
 | Arranque con un comando | `docker compose up` → 6 contenedores *healthy* |
 | Tests de punta a punta | 15/15 |
-| Paridad notebook ↔ API | 8 imágenes, |Δp| < 10⁻³ (ONNX vs PyTorch: Δlogit 3·10⁻⁷) |
+| Paridad notebook ↔ API | 8 imágenes, |Δp| < 10⁻³ **con el modelo entrenado en Kaggle servido en Docker** |
 | Latencia | 331 ms por análisis completo en CPU (ingesta 26 · preprocesado 47 · modelo 249) |
 | Robustez | 415 formato no válido · 422 imagen < 224 px · aviso de imagen oscura/desenfocada |
 | Accesibilidad | Contraste ≥ 4,5:1 medido en modo claro y oscuro |

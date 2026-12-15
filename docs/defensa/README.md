@@ -19,5 +19,5 @@ Documentos técnicos de referencia: [`../evaluation.md`](../evaluation.md) (prot
 [`../datasets.md`](../datasets.md) (inventario de datos), [`../architecture.md`](../architecture.md),
 [`../docker.md`](../docker.md).
 
-> Las cifras marcadas con ⏳ se completan con la ejecución final del notebook 04 en Kaggle
-> (`outputs/v4_final_report.json` y `models/model_card.json`).
+> Resultados brutos de la ejecución final en Kaggle (16-12-2026): [`resultados/`](resultados/)
+> (`v4_final_report.json`, `model_card.json`, predicciones OOF y del hold-out, figuras).

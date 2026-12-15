@@ -8,15 +8,17 @@
 | Melanomas / pacientes con melanoma | 136 / **24** |
 | Modelo final | Ensemble 5 × EfficientNet-B0 (224 px) + TTA, ONNX |
 | Hold-out (test del paper, una vez) | AUC **0,915** · sensibilidad **0,821** · especificidad **0,967** · 6/8 pacientes |
-| CV 5×3 por paciente (896 img) | ⏳ AUC · ⏳ sensibilidad · ⏳ especificidad · ⏳/24 pacientes |
+| **CV 5×3 por paciente (896 img)** | AUC **0,984** · sensibilidad **0,926** · especificidad **0,950** · **23/24** pacientes · Brier 0,031 |
+| Solo cámara estándar | AUC 0,973 · sensibilidad 0,889 · especificidad 0,953 |
+| Punto débil | Melanoma lentiginoso (ALM): sensibilidad 0,84 (nodular 0,996) |
 | Evolución de la sensibilidad en el test | v1 0,75 → v3 0,79–0,81 → **v4 0,82** |
-| Latencia de un análisis completo | **331 ms** en CPU |
+| Latencia de un análisis completo | **~0,3 s** en CPU (modelo ~0,2 s) |
 | Tests de punta a punta | **15/15** (incluida la paridad con el notebook) |
 | Contenedores | 6 (5 microservicios + Firebase) |
 
 ## Figuras disponibles
 
-Generadas por el notebook 04 en Kaggle (`outputs/figures/`, descargar con el modelo):
+Generadas por el notebook 04 en Kaggle, copiadas en [`resultados/figuras/`](resultados/figuras/):
 
 | Fichero | Muestra |
 |---|---|

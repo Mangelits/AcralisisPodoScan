@@ -61,17 +61,18 @@ siguiendo un **protocolo de evaluación fijado antes de entrenar**: [`docs/evalu
   **agrupada por paciente**; regla de una desviación típica → gana **EfficientNet-B0 a 224 px**, el más simple.
 - **Calibración:** escalado de Platt con predicciones *out-of-fold*. Umbrales: derivación (sensibilidad ≥ 0,95)
   y riesgo alto (especificidad ≥ 0,95).
-- **Producción:** ensemble de los 5 modelos de la CV + TTA de 4 volteos, exportado a ONNX. Latencia ~0,3 s por análisis en CPU.
+- **Producción:** ensemble de los 5 modelos de la CV + TTA de 4 volteos, exportado a ONNX. Latencia ~0,2 s de modelo y ~0,3 s por análisis completo en CPU.
 
 ### Resultados
 
 | Evaluación | AUC | Sensibilidad | Especificidad | Pacientes con melanoma detectados |
 |---|---|---|---|---|
 | **Hold-out** (test del paper, 181 img, 8 pacientes con melanoma; evaluado una sola vez) | 0,915 (IC95 0,72–1,00) | 0,821 (0,53–1,00) | 0,967 (0,92–1,00) | 6 / 8 |
-| **CV 5×3 por paciente** (896 img, 24 pacientes con melanoma) | ⏳ | ⏳ | ⏳ | ⏳ |
+| **CV 5×3 por paciente** (896 img, 24 pacientes con melanoma) — cifra principal | **0,984 ± 0,004** (0,96–1,00) | **0,926 ± 0,019** (0,82–0,98) | **0,950 ± 0,008** (0,92–0,96) | **23 / 24** |
+| ↳ solo imágenes de cámara estándar (uso clínico realista) | 0,973 | 0,889 | 0,953 | — |
 
-IC95 por *bootstrap* de pacientes. La CV sobre imágenes **recortadas a mano** es casi perfecta y la de
-**cámara estándar** es más baja: la cifra realista para uso clínico es la del subgrupo estándar
+IC95 por *bootstrap* de pacientes. Calibración: Brier 0,031. Las imágenes **recortadas a mano** son más
+fáciles (AUC 0,994) que las de **cámara estándar** (0,973): la cifra realista para uso clínico es la del subgrupo estándar
 (ver [`docs/defensa/04_evaluacion_resultados.md`](docs/defensa/04_evaluacion_resultados.md)).
 
 ## Tests

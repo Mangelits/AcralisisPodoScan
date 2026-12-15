@@ -5,6 +5,7 @@
 | Limitación | Impacto | Cómo se ha tratado |
 |---|---|---|
 | **24 pacientes con melanoma** | Intervalos de confianza anchos; el test del paper (8 pacientes) es muy ruidoso | CV repetida por paciente; IC95 por bootstrap de pacientes; se informa la incertidumbre |
+| **Melanoma lentiginoso (ALM) peor detectado** | Sensibilidad 0,84 frente a 0,996 del nodular; el ALM es el subtipo acral más frecuente | Declarado; prioridad de datos: más casos de ALM, sobre todo en fase precoz |
 | Población de un único país | Validez externa no demostrada | Declarado; requiere validación externa |
 | Atajo de recorte residual | La CV global sobrestima; el subgrupo estándar rinde menos | `lesion_crop` + métricas por subgrupo; se reporta la cifra del subgrupo estándar |
 | Solo dermatoscopia | Fotos de móvil sin dermatoscopio fuera de distribución | Guía de captura en la interfaz; limitación en la model card |
@@ -16,7 +17,7 @@
 
 ## Trabajo futuro (por prioridad)
 
-1. **Más pacientes con melanoma acral**: BCN20000 (resolver licencia y duplicados), consulta
+1. **Más pacientes con melanoma acral, sobre todo ALM precoz** (el subtipo peor detectado): BCN20000 (resolver licencia y duplicados), consulta
    filtrada del ISIC Archive, colaboración con centros clínicos.
 2. **Validación externa** en otra población antes de cualquier uso clínico.
 3. Clase **hematoma/traumatismo** y lesiones **subungueales** (dataset propio).

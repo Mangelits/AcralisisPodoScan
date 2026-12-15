@@ -7,6 +7,16 @@ repite entre particiones y el umbral sale de predicciones *out-of-fold*. La caí
 abundan en train, no en test) y por tener solo 8 pacientes con melanoma en test. Por eso la cifra
 que defiendo para uso clínico es la del subgrupo de cámara estándar, no la global.
 
+**¿Cuál es el punto débil del modelo?**
+El melanoma acral **lentiginoso** (ALM): sensibilidad 0,84 frente a 0,996 del nodular. El ALM
+es plano y en fases precoces se parece a un nevus; el nodular es más evidente. Es justo el que más
+interesa detectar pronto, así que la prioridad sería conseguir más casos de ALM.
+
+**¿Por qué los umbrales son tan bajos (derivar con un 6 %)?**
+Son probabilidades **calibradas** y la prevalencia es ~15 %. El umbral se fijó para detectar el 95 %
+de los melanomas en validación: en triaje compensa derivar aunque el riesgo sea moderado. Con esos
+umbrales, el 93 % de los benignos queda en "bajo" y el 95 % de los melanomas en "alto".
+
 **¿Por qué no usaste el test del paper como evaluación principal?**
 Tiene solo 8 pacientes con melanoma: un paciente mueve la sensibilidad ~12 puntos. Lo uso como
 hold-out **una sola vez**; la cifra principal es la CV 5×3 por paciente, donde pasan los 24.
