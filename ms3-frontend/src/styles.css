@@ -170,6 +170,12 @@ input:user-invalid { border-color: var(--danger); }
 .btn-ghost:hover { background: var(--surface-2); }
 .btn-link { background: none; border: none; color: var(--accent); text-decoration: underline; cursor: pointer; font: inherit; min-height: 44px; padding: 0 .25rem; }
 .btn-block { width: 100%; }
+.actions { display: flex; gap: .75rem; }
+.actions .btn-primary { flex: 1; }
+.demo-bar {
+  padding: .6rem clamp(1rem, 3vw, 2rem); font-size: .9rem;
+  background: var(--surface-2); border-bottom: 2px dashed var(--accent); color: var(--text);
+}
 .form-error { margin-top: .75rem; color: var(--danger); font-weight: 600; }
 .inline-form { display: flex; gap: .5rem; flex-wrap: wrap; }
 .inline-form input { width: min(260px, 100%); }

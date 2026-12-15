@@ -1,0 +1,51 @@
+# 03 · Desarrollo del modelo: experimentos y decisiones
+
+Todos los modelos: **EfficientNet-B0/B2 preentrenada en ImageNet** (*transfer learning*), salida
+binaria (logit), `BCEWithLogitsLoss` con `pos_weight` por el desbalance ~1:6, AdamW (lr 3·10⁻⁴,
+wd 10⁻⁴), OneCycle, precisión mixta, GPU T4 (Colab/Kaggle).
+
+## Resumen de versiones
+
+| Versión | Notebook | Qué cambia | Resultado | Lección |
+|---|---|---|---|---|
+| **v1** | `01_baseline_derm12345` | Baseline: resize, split del paper, validación = 1/6 de pacientes de train, umbral para sensibilidad ≥ 0,90 en validación | Test: **AUC 0,976**, sensibilidad **0,75** (21/28), especificidad 0,993 (1 falsa alarma de 153) | Buena AUC pero umbral demasiado alto (0,793): elegido con solo ~18 melanomas de validación. Y se descubre el atajo de recorte |
+| **v2** | `02_baseline_v2_derm12345` | `lesion_crop` para todas las imágenes; umbral con CV 5 folds por paciente sobre el train (108 melanomas OOF); objetivo 0,95; 20 épocas fijas | Sensibilidad ~0,90 en CV pero ~0,76 en el test **dentro del mismo subgrupo** | El test del paper (8 pacientes) es demasiado pequeño: el resultado depende de qué pacientes caen ahí |
+| **v3** | `03_repeated_cv_derm12345` | CV **5×3 repetida por paciente sobre las 896** imágenes; compara `resize` vs `lesion_crop` con los mismos repartos; umbral de cada fold elegido con los otros folds | `lesion_crop`: **AUC 0,982 ± 0,003**, sensibilidad **0,917 ± 0,044**, especificidad 0,943 ± 0,019, **22–23 de 24 pacientes** detectados. `resize`: AUC 0,983, sens 0,914, esp 0,952 | Ambos preprocesados rinden igual en media; `lesion_crop` se mantiene porque **elimina el atajo** y es el que usa producción. Subgrupo estándar (AUC ~0,97) peor que recortado (~0,995) |
+| **v4 (final)** | `04_final_model` | Protocolo fijado de antemano: 3 candidatos, regla 1-SE, hold-out único, CV 896, calibración Platt, TTA, ensemble 5 modelos → ONNX | Gana **A (B0 224)**. Hold-out: AUC 0,915, sens 0,821, esp 0,967, 6/8 pacientes. CV 896: ⏳ | Ver `04_evaluacion_resultados.md` |
+
+## v4 · Candidatos y selección (F1)
+
+| Id | Modelo | Regularización | Val AUC media (último epoch, sin TTA) | Train AUC | Brecha |
+|---|---|---|---|---|---|
+| **A** | EfficientNet-B0, 224 px | dropout 0,2 | 0,9960 | 1,0 | 0,0040 |
+| **B** | EfficientNet-B0, 224 px | dropout 0,4 · *label smoothing* 0,1 · *mixup* 0,2 | 0,9973 | 1,0 | 0,0027 |
+| **C** | EfficientNet-B2, 288 px | dropout 0,3 | 0,9978 | 1,0 | 0,0022 |
+
+(Medias de los 15 folds de F1, solo train del paper. Tabla de selección completa con la AUC OOF
+por fold y la SE: ⏳ en `outputs/v4_final_report.json` → `f1.seleccion`.)
+
+**Regla de una desviación típica:** gana el candidato **más simple** cuya AUC media no esté por
+debajo de la del mejor menos un error estándar. B y C no mejoran a A por encima del ruido → **A**.
+Interpretación: con 24 pacientes, más capacidad (B2, más resolución) o más regularización no
+aportan una mejora distinguible del azar de la partición.
+
+## v4 · Técnicas añadidas y su motivo
+
+| Técnica | Motivo |
+|---|---|
+| TTA de 4 volteos (media de logits) | Las lesiones no tienen orientación; estabiliza la predicción sin coste de entrenamiento |
+| Ensemble de los 5 modelos de la CV | Reduce varianza; usa todos los pacientes sin necesidad de un reentrenamiento adicional |
+| Calibración de Platt sobre predicciones OOF | `pos_weight` desplaza las probabilidades; la calibración hace que "26 %" signifique ~26 % |
+| Dos umbrales (derivación: sens ≥ 0,95; alto: esp ≥ 0,95) | Tres niveles de riesgo útiles para el triaje, no solo sí/no |
+| Exportación ONNX + `model_card.json` + imágenes de paridad | Servir sin PyTorch y comprobar que producción reproduce el notebook (diferencia de logit ~3·10⁻⁷) |
+| Caché PNG (sin pérdidas) en vez de JPEG | Que el camino de entrenamiento sea bit a bit el de inferencia |
+
+## Configuración final
+
+| Parámetro | Valor |
+|---|---|
+| Arquitectura | EfficientNet-B0 (torchvision, ImageNet) + Dropout 0,2 + Linear(1280→1) |
+| Entrada | 224×224, recorte centrado en la lesión (margen 1,5), normalización ImageNet |
+| Entrenamiento | 20 épocas fijas, batch 32, AdamW 3·10⁻⁴, wd 10⁻⁴, OneCycle (15 % calentamiento), AMP |
+| Validación | StratifiedGroupKFold por paciente, 5 folds × 3 repeticiones |
+| Producción | 5 modelos × 4 volteos, ONNX opset 17, CPU |

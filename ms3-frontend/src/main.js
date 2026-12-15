@@ -2,8 +2,11 @@
 // Habla solo con el orquestador (/api). Todo el texto que llega del servidor se inserta con
 // textContent (nunca innerHTML) para evitar inyección de HTML.
 import "./styles.css";
+import { demoApi } from "./demo.js";
 
 const API = (import.meta.env.VITE_API_URL || "").replace(/\/$/, "") + "/api";
+// Modo demo: ?demo en la URL o VITE_DEMO=1. Permite ver la interfaz sin backend.
+const DEMO = new URLSearchParams(location.search).has("demo") || import.meta.env.VITE_DEMO === "1";
 const RISK = {
   low: { label: "Riesgo bajo", short: "Bajo" },
   medium: { label: "Riesgo intermedio", short: "Intermedio" },
@@ -40,6 +43,7 @@ const RISK_ICON = {
 };
 
 async function api(path, options) {
+  if (DEMO) return demoApi(path, options);
   let res;
   try {
     res = await fetch(API + path, options);
@@ -201,8 +205,9 @@ function renderResult(a) {
       h("ul", {}, a.quality.warnings.map((w) => h("li", {}, w)))));
   }
 
-  const crop = h("figure", { style: "margin:0" },
-    h("img", { class: "crop", src: `data:image/png;base64,${a.crop_preview_png_b64}`,
+  const cropSrc = a.crop_preview_url || (a.crop_preview_png_b64 ? `data:image/png;base64,${a.crop_preview_png_b64}` : null);
+  const crop = !cropSrc ? h("p", { class: "help" }, "Sin vista previa de la región analizada.") : h("figure", { style: "margin:0" },
+    h("img", { class: "crop", src: cropSrc,
                alt: a.crop.lesion_found ? "Recorte centrado en la lesión que ha analizado el modelo"
                                         : "Recorte central de la imagen (no se localizó la lesión con claridad)" }),
     h("figcaption", { class: "figcaption" }, a.crop.lesion_found ? "Región analizada" : "Región analizada · lesión no localizada, se usa el centro"));
@@ -326,6 +331,23 @@ async function loadModel() {
 }
 
 $("#result-title").setAttribute("tabindex", "-1");
+$("#reset").addEventListener("click", () => {
+  form.reset();
+  fileInput.value = "";
+  const preview = $("#image-preview");
+  preview.hidden = true; preview.removeAttribute("src"); preview.alt = "";
+  $("#dropzone-text").replaceChildren(h("strong", {}, "Elige una imagen"), " o arrástrala aquí",
+    h("span", { class: "help" }, "JPEG o PNG · mínimo 224 px · máximo 15 MB"));
+  submitBtn.disabled = true;
+  hideFormError();
+  $("#patient-code").focus();
+});
+
+if (DEMO) {
+  document.querySelector(".disclaimer-bar").after(h("p", { class: "demo-bar", role: "status" },
+    h("strong", {}, "Modo demostración. "), "Resultados simulados, sin conexión con los microservicios ni valor clínico."));
+}
+
 refreshStatus();
 loadHistory();
 loadModel();

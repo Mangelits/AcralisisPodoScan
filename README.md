@@ -1,52 +1,111 @@
 # Acralis AI
 
-**Plataforma Bioinformática y de Visión Artificial para el Triaje y Detección Temprana del Melanoma Acral Lentiginoso.**
+**Triaje con visión artificial del melanoma acral lentiginoso** a partir de imágenes dermatoscópicas
+de la planta del pie, la palma o el lecho ungueal.
 
-> ⚠️ Software de soporte a la decisión clínica (SaMD). **No diagnostica**: realiza un triaje inteligente para agilizar la derivación y la biopsia.
+> ⚠️ Software de **apoyo a la decisión clínica**. **No diagnostica**: estima el riesgo para agilizar
+> la derivación a dermatología/oncología. La decisión clínica y la biopsia corresponden al profesional.
 
-## Descripción
-
-Acralis AI es una aplicación web basada en microservicios diseñada para cerrar la brecha diagnóstica entre la atención podológica y la oncología especializada.
-
-Evalúa lesiones pigmentadas en la planta del pie o el lecho subungueal, diferenciando entre traumatismos comunes y posibles melanomas acrales. Para ello:
-
-1. Ingiere imágenes subidas por el clínico en tiempo real.
-2. Las procesa mediante modelos de aprendizaje profundo (CNN).
-3. Cruza el análisis morfológico con bases de datos genómicas (**TCGA**) y literatura médica actualizada (**Scopus**).
-4. Genera un informe interactivo, accesible y estandarizado que:
-   - alerta al podólogo sobre el **nivel de riesgo**;
-   - proporciona al oncólogo un **perfil preliminar de mutaciones asociadas** (p. ej. *KIT*, *CCND1*) y guías clínicas.
+El podólogo sube una foto de la lesión y en menos de un segundo recibe un **nivel de riesgo**
+(bajo / intermedio / alto), la **probabilidad calibrada** de melanoma y, si procede, un **paquete de
+derivación** con los marcadores genómicos que la literatura asocia al melanoma acral (*KIT*,
+*NRAS*, *BRAF*, *NF1*, *CCND1*). Cada análisis queda en un historial por paciente para seguir la
+evolución de la lesión.
 
 ## Arquitectura
 
-| Microservicio | Responsabilidad | Tecnología |
-|---|---|---|
-| **MS1 – Ingesta** | Rutinas automatizadas vía REST contra Scopus y repositorios genómicos (TCGA) | Docker |
-| **MS2 – Procesamiento** | Filtrado y limpieza de imágenes (eliminación de ruido, segmentación del pie) y modelo de IA | Python, Docker |
-| **MS3 – Visor de resultados** | Interfaz clínica accesible (WCAG) | JavaScript, Docker |
-| **Datos y despliegue** | Ingesta temporal de fotografías y registro longitudinal de pacientes | Firebase (Cloud Storage, Firestore) |
+Cinco microservicios en contenedores Docker, más los emuladores de Firebase:
 
-## Pilares del desarrollo
+```
+Navegador ─► MS3 Frontend (nginx) ─► Orquestador ─┬─► MS1 Ingesta ──(volumen)──► MS2 Preprocesado
+                                                  ├─► MS4 Modelo propio (ONNX)
+                                                  └─► Firestore (historial)
+```
 
-### 1. Enfoque clínico-técnico
-Resolver un problema de flujo de trabajo hospitalario. El algoritmo analiza la imagen (asimetrías, signo de Hutchinson) y, en caso de riesgo, el backend prepara automáticamente un **paquete de derivación** con los marcadores genómicos que la literatura (TCGA) sugiere buscar en la biopsia.
+| Servicio | Responsabilidad | Tecnología | Puerto |
+|---|---|---|---|
+| **MS1 · Ingesta** | Recibe la imagen; valida formato real y resolución, mide la calidad (exposición, enfoque), elimina el EXIF; marcadores genómicos | FastAPI · OpenCV | 8001 |
+| **MS2 · Preprocesado** | Recorte centrado en la lesión y normalización **idénticos al entrenamiento** | FastAPI · OpenCV · Pillow | 8002 |
+| **MS4 · Modelo propio** | Ensemble de 5 EfficientNet-B0 + TTA en **ONNX**; calibración y umbrales desde la *model card* | FastAPI · ONNX Runtime | 8004 |
+| **Orquestador** | API Gateway: encadena 1 → 2 → 4, paquete de derivación, persistencia | FastAPI · httpx · Firestore | 8000 |
+| **MS3 · Frontend** | Interfaz clínica accesible (WCAG 2.2 AA), modo oscuro/claro | Vite · JS · nginx | 5173 |
+| **Firebase** | Firestore (historial de análisis), emuladores en local | Firebase Emulator Suite | 4000 |
 
-### 2. Arquitectura (backend, APIs y procesamiento)
-Separación estricta de responsabilidades mediante contenedores Docker para garantizar escalabilidad.
+Detalle: [`docs/architecture.md`](docs/architecture.md) · Docker explicado: [`docs/docker.md`](docs/docker.md).
 
-### 3. Frontend y accesibilidad
-Interfaz rápida y clara, utilizable en situaciones de estrés o con mala iluminación:
-- Cumplimiento estricto de **WCAG**.
-- Modo oscuro estructurado.
-- Contraste de color mínimo **4.5:1**.
-- Etiquetas semánticas y **ARIA** dinámicas.
-- La información crítica no depende solo de mapas de calor: cada gráfico (p. ej. probabilidad de malignidad del 85 %) tiene una estructura de datos subyacente legible sin ambigüedad.
+## Puesta en marcha
 
-### 4. Datos y despliegue (Firebase)
-- **Cloud Storage** para la ingesta temporal de fotografías de lesiones.
-- **Firestore** para la evolución de los pacientes.
-- Registro longitudinal: comparación de imágenes en el tiempo y cálculo automático de la **tasa de crecimiento** de la lesión.
+Requisitos: **Docker Desktop**. Y el modelo entrenado en `models/` (ver [`models/README.md`](models/README.md)).
 
-## Estado
+```powershell
+docker compose up -d --build
+```
 
-🚧 Proyecto en fase inicial.
+| Qué | URL |
+|---|---|
+| Aplicación | http://localhost:5173 |
+| API + documentación interactiva | http://localhost:8000/docs |
+| Estado del sistema | http://localhost:8000/api/health |
+| Firebase Emulator UI | http://localhost:4000 |
+
+Solo el frontend, con recarga automática: `cd ms3-frontend; npm install; npm run dev` →
+http://localhost:5174 (añade `?demo` para usarlo sin backend).
+
+## Modelo
+
+Entrenado en Kaggle (GPU T4) con [`notebooks/04_final_model.ipynb`](notebooks/04_final_model.ipynb),
+siguiendo un **protocolo de evaluación fijado antes de entrenar**: [`docs/evaluation.md`](docs/evaluation.md).
+
+- **Datos:** subconjunto acral de **DERM12345** — 896 imágenes, 351 pacientes, 136 melanomas de **24 pacientes**.
+- **Selección (F1):** 3 candidatos (B0-224, B0-224 regularizado, B2-288) con validación cruzada 5×3
+  **agrupada por paciente**; regla de una desviación típica → gana **EfficientNet-B0 a 224 px**, el más simple.
+- **Calibración:** escalado de Platt con predicciones *out-of-fold*. Umbrales: derivación (sensibilidad ≥ 0,95)
+  y riesgo alto (especificidad ≥ 0,95).
+- **Producción:** ensemble de los 5 modelos de la CV + TTA de 4 volteos, exportado a ONNX. Latencia ~0,3 s por análisis en CPU.
+
+### Resultados
+
+| Evaluación | AUC | Sensibilidad | Especificidad | Pacientes con melanoma detectados |
+|---|---|---|---|---|
+| **Hold-out** (test del paper, 181 img, 8 pacientes con melanoma; evaluado una sola vez) | 0,915 (IC95 0,72–1,00) | 0,821 (0,53–1,00) | 0,967 (0,92–1,00) | 6 / 8 |
+| **CV 5×3 por paciente** (896 img, 24 pacientes con melanoma) | ⏳ | ⏳ | ⏳ | ⏳ |
+
+IC95 por *bootstrap* de pacientes. La CV sobre imágenes **recortadas a mano** es casi perfecta y la de
+**cámara estándar** es más baja: la cifra realista para uso clínico es la del subgrupo estándar
+(ver [`docs/defensa/04_evaluacion_resultados.md`](docs/defensa/04_evaluacion_resultados.md)).
+
+## Tests
+
+Con el sistema levantado:
+
+```powershell
+pip install -r tests/requirements.txt
+pytest tests -v
+```
+
+15 tests de punta a punta: salud del sistema, **paridad numérica con el notebook** (la API da la misma
+probabilidad que el entrenamiento para las mismas imágenes), persistencia, y rechazo de entradas no válidas.
+
+## Estructura
+
+```
+ms1-ingesta/  ms2-procesamiento/  ms4-modelo/  orquestador/  ms3-frontend/   microservicios
+infra/firebase/        emuladores y reglas de seguridad
+models/                modelo de producción (no versionado; sale de Kaggle)
+notebooks/             01 baseline · 02 sin atajo de recorte · 03 CV repetida · 04 modelo final
+scripts/datasets/      descarga del subconjunto acral de DERM12345
+tests/                 tests de punta a punta
+docs/                  arquitectura, datasets, evaluación, Docker, ADR y material de la defensa
+```
+
+## Limitaciones
+
+- Solo **24 pacientes con melanoma**, de un único país: cifras con mucha incertidumbre y validez externa no demostrada.
+- Entrenado con imágenes **dermatoscópicas**; fotos de móvil sin dermatoscopio quedan fuera de distribución.
+- No cubre hematoma/traumatismo ni lesiones subungueales (no hay datos etiquetados).
+- Los marcadores genómicos son datos curados de la literatura, no una consulta en vivo a TCGA/Scopus.
+
+## Datos y licencia
+
+DERM12345 — CC BY 4.0 · Yilmaz, A. et al. *DERM12345: A Large, Multisource Dermatoscopic Skin Lesion
+Dataset with 40 Subclasses.* **Scientific Data** 11, 1302 (2024). Código del proyecto: ver [`LICENSE`](LICENSE).
