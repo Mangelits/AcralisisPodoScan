@@ -1,45 +1,36 @@
 # MS3 · Frontend
 
-Interfaz clínica accesible (WCAG 2.2 AA) en **Vite + JavaScript** sin framework. En Docker se
-sirve como estáticos con **nginx** (sin root), que además hace de proxy de `/api` hacia el
-orquestador: mismo origen, sin CORS.
+Aplicación web clínica en **Vite + JavaScript** (sin framework) con **Firebase** (Authentication +
+Firestore). En Docker se sirve con **nginx** sin root, que además reenvía `/api` al orquestador.
 
-## Funcionalidad
+## Pantallas
 
-Interfaz de **AcralisisPodoScan** organizada en secciones con rutas por hash (`#/inicio`,
-`#/analisis`, `#/historial`, `#/modelo`, `#/perfil`). Sistema de diseño en `src/styles.css`
-(tokens de color, tipografía, espaciado, radios, sombras y movimiento), iconos de línea en
-`src/icons.js`, navegación, avisos y animaciones en `src/ui.js`.
+| Ruta | Quién | Contenido |
+|---|---|---|
+| Acceso | todos | Iniciar sesión, crear cuenta, recuperar contraseña; después, perfil profesional |
+| `#/panel` | colegiado | Saludo, estado de la licencia, acceso al análisis, resumen de 30 días, análisis recientes |
+| `#/analizar` | con licencia | Código de paciente, localización, imagen y **el informe**: la lente dermatoscópica con el anillo de probabilidad y los umbrales, el mapa de calor (CAM), el paquete de derivación |
+| `#/historial` | colegiado | Su historial (Firestore, privado), filtro por paciente con gráfico de evolución, informe y borrado |
+| `#/cuenta` | colegiado | Licencia (estado y activación de un código) y perfil profesional |
+| `#/admin` | administrador | Emitir licencias (30/90/180/365 días), revocar, restablecer, eliminar; lista de colegiados |
+| `#/modelo` | colegiado | Versión, métricas con IC95 y límites del modelo |
 
-- **Perfiles profesionales locales** (`src/profiles.js`): nombre, rol, centro, nº de colegiado,
-  localización habitual y tema. Se guardan solo en `localStorage`; no son cuentas, no controlan el
-  acceso y no se envían al servidor. Se usan para el saludo, el formulario y la cabecera del informe.
-- **Estados diferenciados:** skeletons de carga, vacío (borde discontinuo) y error (borde rojo + icono + reintentar).
+## Diseño
 
-- **Nuevo análisis:** código de paciente seudonimizado, localización, subida por clic o arrastre
-  con vista previa y guía de captura.
-- **Resultado:** nivel de riesgo con icono + texto + color (nunca solo color), probabilidad
-  calibrada, barra con los umbrales del modelo y **la misma información en tabla**, avisos de
-  calidad de imagen, región analizada, paquete de derivación con marcadores genómicos e informe
-  imprimible.
-- **Historial** filtrable por paciente, con **evolución longitudinal** (gráfico + resumen textual).
-- **Sobre el modelo:** versión, métricas de validación cruzada y hold-out con IC95, limitaciones.
-  Avisa si el modelo cargado es de prueba.
-- Estado del sistema en vivo (`/api/health`).
-
-## Accesibilidad
-
-Landmarks semánticos y enlace para saltar al contenido · etiquetas en todos los campos ·
-regiones `aria-live` para el estado y los resultados · errores con `role="alert"` · foco
-visible · objetivos táctiles ≥ 44 px · modo oscuro y claro (respeta `prefers-color-scheme`) ·
-`prefers-reduced-motion` · contraste ≥ 4,5:1 medido en ambos temas · estilos de impresión.
+"Clínico luminoso": papel frío `#F5F7F9`, tinta azul `#10253F`, coral `#C8283E` reservado al riesgo
+alto y a los errores; **Fraunces** para títulos y la cifra del informe, **Public Sans** para la
+interfaz (ambas autoalojadas). El motivo gráfico es el **patrón paralelo de la cresta** (signo
+dermatoscópico del melanoma acral) dentro del campo circular de un dermatoscopio. Tema claro y
+oscuro, contraste ≥ 4,5:1 medido en ambos, riesgo con icono + texto + color, foco visible,
+`aria-live` en resultados y estado, objetivos ≥ 44 px, `prefers-reduced-motion`, impresión del informe.
 
 ## Desarrollo
 
 ```bash
 npm install
-npm run dev      # http://localhost:5174 · /api → http://localhost:8000 (orquestador en Docker)
-# Sin backend: http://localhost:5174/?demo (respuestas simuladas)
+npm run dev   # http://localhost:5174 · /api → orquestador en http://localhost:8000
 ```
 
-En Docker (`docker compose up --build`) queda en http://localhost:5173.
+`.env.development.local` con `VITE_USE_EMULATORS=true` conecta con los emuladores de Firebase
+(`docker-compose.emulators.yml`). Sin esa línea usa el proyecto real con la configuración de
+`VITE_FIREBASE_*`.

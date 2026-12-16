@@ -22,3 +22,15 @@ No se versiona (pesa ~80–160 MB): sale de la ejecución de `notebooks/04_final
 
 `/api/health` muestra la versión cargada. Si termina en `-quick`, es un modelo de prueba
 del modo rápido y **sus cifras no valen**.
+
+## Modelos opcionales (`models/<nombre>/`)
+
+Además del principal (v4, en esta carpeta), se pueden añadir modelos opcionales en subcarpetas.
+Cada una con su propio `acralis_model.onnx`, `model_card.json` y `parity/`. Aparecen en «Nuevo análisis»
+como **alternativos y experimentales**; el principal sigue siendo el predeterminado.
+
+| Carpeta | Modelo | Estado |
+|---|---|---|
+| `v5/` | Preentreno con ISIC + ajuste acral (notebook 06) | Experimental: la regla de decisión fijada dijo **mantener v4** (ver `docs/modelo_v5.md`) |
+
+Para añadir uno: copia su carpeta dentro de `models/` y reinicia MS4 (`docker compose restart ms4-modelo`).

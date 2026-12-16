@@ -41,13 +41,5 @@ Fechas tomadas del historial de git (`main`). Cada cambio entró por *pull reque
 | **Mapa de calor CAM** exacto en MS4 y superpuesto en el informe | Explicabilidad: ver dónde se fija el modelo, sin reentrenar |
 | Modelo final de Kaggle instalado; cifras reales en la documentación | Cierre de la evaluación (CV 896: AUC 0,984, sens 0,926) |
 | Modo demo del frontend, guía de Docker, README y material de la defensa | Desarrollo visual sin backend y documentación final |
-
-## Fase 3 · Validación externa y experimento v5
-
-| Cambio | Por qué |
-|---|---|
-| Protocolo de **validación externa** escrito antes de evaluar y script `scripts/validation/external_isic.py` | Medir la validez externa, la limitación principal, sin ajustar nada al ver los datos |
-| **Notebook 05** · v4 congelado sobre 1.151 imágenes acrales del ISIC de otros países | AUC externa **0,903**: el modelo generaliza; la especificidad cae (0,77) y hay que recalibrar fuera del dominio |
-| Protocolo del **v5** con regla de decisión fijada de antemano | Probar si un preentreno con ~25.000 imágenes no acrales del ISIC mejora la validez externa |
-| **Notebook 06** · preentreno ISIC + ajuste fino idéntico al v4, comparación pareada | Mejora externa pequeña (+0,013 AUC) y no significativa; la sensibilidad interna baja 2,45 pt → **se mantiene el v4** |
-| Rediseño visual del frontend (AcralisisPodoScan): secciones, perfiles locales, *skeletons*, animaciones | Interfaz más seria y usable en consulta, sin tocar la lógica |
+| **Cuentas y licencias con Firebase** (Auth + Firestore, plan gratuito): perfil del colegiado, historial privado, licencias por tiempo emitidas por un admin y activadas de forma atómica; reglas de seguridad + verificación del token en el orquestador; 9 tests de seguridad contra los emuladores | Uso real por varios profesionales con control de acceso, sin coste ni servidor de licencias |
+| **Rediseño visual completo** «clínico luminoso» con la lente dermatoscópica como elemento central del informe | Interfaz profesional y propia del dominio, accesible (contraste medido ≥ 4,5:1) |

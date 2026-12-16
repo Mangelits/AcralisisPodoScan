@@ -11,7 +11,7 @@ Detalle técnico: [`../architecture.md`](../architecture.md) · Docker: [`../doc
 | **Modelo propio** | MS4 `ms4-modelo` | Carga `acralis_model.onnx` + `model_card.json`; devuelve logit, probabilidad calibrada, nivel de riesgo, versión del modelo y **mapa de calor CAM** (`app/cam.py`) |
 | **Orquestador** | `orquestador` | Único punto de entrada; encadena MS1 → MS2 → MS4, añade el paquete de derivación, guarda en Firestore y traduce errores |
 | Frontend | MS3 `ms3-frontend` | Interfaz clínica; nginx sirve la web y reenvía `/api` al orquestador |
-| Datos | Firebase (emulador) | Firestore, colección `analyses` (historial longitudinal) |
+| Datos y cuentas | Firebase (plan Spark gratuito) | **Authentication** (correo y contraseña) y **Firestore** en Madrid: perfiles, licencias e historial privado de cada colegiado, protegidos por reglas de seguridad ([`../firebase.md`](../firebase.md)) |
 
 **Entrenamiento por notebooks en Kaggle** (GPU), fuera de los contenedores: el resultado
 (ONNX + model card) se despliega copiándolo a `models/`, montado en MS4 en solo lectura.
@@ -54,3 +54,14 @@ Documentación interactiva (OpenAPI/Swagger) generada por FastAPI en `/docs` de 
   insuficiente (422), imagen oscura (aviso), código de paciente no válido (422).
 - Notebook 04 con `assert` de igualdad entrenamiento/inferencia y ONNX/PyTorch.
 - Latencia medida: **331 ms** por análisis completo en CPU.
+
+## Cuentas y licencias (Firebase)
+
+- Cada colegiado tiene cuenta propia; su historial (`users/{uid}/analyses`) solo lo ve él.
+- Licencias por tiempo emitidas por un administrador (`licenses/{code}`); el colegiado las activa en
+  un **lote atómico** validado por las reglas (no se pueden inventar, reutilizar ni alargar).
+- El orquestador exige un **token de Firebase** válido y **licencia vigente** para analizar: verifica
+  la firma con las claves públicas de Google y lee la licencia con el token del usuario, sin claves
+  secretas en el servidor.
+- Todo gratuito: sin Cloud Functions ni Cloud Storage (requieren el plan de pago).
+- 9 tests de seguridad contra los emuladores de Firebase (`tests/test_auth_licencias.py`).

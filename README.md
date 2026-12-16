@@ -12,14 +12,20 @@ derivación** con los marcadores genómicos que la literatura asocia al melanoma
 *NRAS*, *BRAF*, *NF1*, *CCND1*). Cada análisis queda en un historial por paciente para seguir la
 evolución de la lesión.
 
+Cada profesional tiene **su cuenta** (Firebase Authentication) y **su historial privado**. El acceso
+al análisis se controla con **licencias por tiempo** que emite un administrador desde la propia
+aplicación y que el colegiado activa en su cuenta. Todo con el plan gratuito de Firebase:
+[`docs/firebase.md`](docs/firebase.md).
+
 ## Arquitectura
 
-Cinco microservicios en contenedores Docker, más los emuladores de Firebase:
+Cinco microservicios en contenedores Docker, más Firebase (Auth + Firestore):
 
 ```
 Navegador ─► MS3 Frontend (nginx) ─► Orquestador ─┬─► MS1 Ingesta ──(volumen)──► MS2 Preprocesado
-                                                  ├─► MS4 Modelo propio (ONNX)
-                                                  └─► Firestore (historial)
+    │                                   (token +    └─► MS4 Modelo propio (ONNX)
+    │                                    licencia)
+    └─► Firebase Auth (cuentas) · Firestore (perfiles, licencias, historial; reglas de seguridad)
 ```
 
 | Servicio | Responsabilidad | Tecnología | Puerto |
@@ -27,15 +33,16 @@ Navegador ─► MS3 Frontend (nginx) ─► Orquestador ─┬─► MS1 Ingest
 | **MS1 · Ingesta** | Recibe la imagen; valida formato real y resolución, mide la calidad (exposición, enfoque), elimina el EXIF; marcadores genómicos | FastAPI · OpenCV | 8001 |
 | **MS2 · Preprocesado** | Recorte centrado en la lesión y normalización **idénticos al entrenamiento** | FastAPI · OpenCV · Pillow | 8002 |
 | **MS4 · Modelo propio** | Ensemble de 5 EfficientNet-B0 + TTA en **ONNX**; calibración y umbrales desde la *model card*; mapa de calor (CAM) | FastAPI · ONNX Runtime | 8004 |
-| **Orquestador** | API Gateway: encadena 1 → 2 → 4, paquete de derivación, persistencia | FastAPI · httpx · Firestore | 8000 |
-| **MS3 · Frontend** | Interfaz clínica accesible (WCAG 2.2 AA), modo oscuro/claro | Vite · JS · nginx | 5173 |
-| **Firebase** | Firestore (historial de análisis), emuladores en local | Firebase Emulator Suite | 4000 |
+| **Orquestador** | API Gateway: verifica el token de Firebase y la licencia; encadena 1 → 2 → 4; paquete de derivación | FastAPI · httpx · google-auth | 8000 |
+| **MS3 · Frontend** | Acceso, panel, análisis, historial, cuenta/licencia y administración; WCAG 2.2 AA, tema claro/oscuro | Vite · JS · Firebase SDK · nginx | 5173 |
+| **Firebase** | Authentication (correo y contraseña) + Firestore (Madrid) con reglas de seguridad; plan Spark gratuito | Firebase | — |
 
 Detalle: [`docs/architecture.md`](docs/architecture.md) · Docker explicado: [`docs/docker.md`](docs/docker.md).
 
 ## Puesta en marcha
 
-Requisitos: **Docker Desktop**. Y el modelo entrenado en `models/` (ver [`models/README.md`](models/README.md)).
+Requisitos: **Docker Desktop**, el modelo entrenado en `models/` (ver [`models/README.md`](models/README.md)) y
+`.env` con la configuración web pública de Firebase (copia `.env.example` y rellena `VITE_FIREBASE_API_KEY`).
 
 ```powershell
 docker compose up -d --build
@@ -46,10 +53,13 @@ docker compose up -d --build
 | Aplicación | http://localhost:5173 |
 | API + documentación interactiva | http://localhost:8000/docs |
 | Estado del sistema | http://localhost:8000/api/health |
-| Firebase Emulator UI | http://localhost:4000 |
 
-Solo el frontend, con recarga automática: `cd ms3-frontend; npm install; npm run dev` →
-http://localhost:5174 (añade `?demo` para usarlo sin backend).
+Primer administrador: crea tu cuenta en la aplicación y después el documento `admins/{tu UID}` en la
+consola de Firebase (pasos en [`docs/firebase.md`](docs/firebase.md)).
+
+Desarrollo sin tocar el Firebase real (emuladores locales con las mismas reglas):
+`docker compose -f docker-compose.yml -f docker-compose.emulators.yml up -d --build` y, para el
+frontend con recarga automática, `cd ms3-frontend; npm install; npm run dev` → http://localhost:5174.
 
 ## Modelo
 
@@ -80,15 +90,17 @@ fáciles (AUC 0,994) que las de **cámara estándar** (0,973): la cifra realista
 
 ## Tests
 
-Con el sistema levantado:
+Con el sistema levantado en modo emuladores:
 
 ```powershell
+docker compose -f docker-compose.yml -f docker-compose.emulators.yml up -d --build
 pip install -r tests/requirements.txt
 pytest tests -v
 ```
 
-15 tests de punta a punta: salud del sistema, **paridad numérica con el notebook** (la API da la misma
-probabilidad que el entrenamiento para las mismas imágenes), persistencia, y rechazo de entradas no válidas.
+24 tests: **seguridad** (sesión, perfiles privados, licencias no falsificables ni reutilizables,
+revocación, caducidad), **paridad numérica con el notebook** (la API da la misma probabilidad que el
+entrenamiento para las mismas imágenes), informe completo y rechazo de entradas no válidas.
 
 ## Estructura
 
