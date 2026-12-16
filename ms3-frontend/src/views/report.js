@@ -131,7 +131,7 @@ export function renderReport(a, { onDelete } = {}) {
         h("div", {}, h("dt", {}, "Paciente"), h("dd", {}, a.patient_code || "Sin código")),
         h("div", {}, h("dt", {}, "Localización"), h("dd", {}, SITES[a.site] || a.site)),
         h("div", {}, h("dt", {}, "Fecha"), h("dd", {}, fmtDate(a.createdAt))),
-        h("div", {}, h("dt", {}, "Modelo"), h("dd", {}, h("code", {}, a.model_version)))),
+        h("div", {}, h("dt", {}, "Modelo"), h("dd", {}, `${a.model || "v4"} · `, h("code", {}, a.model_version)))),
       h("div", { class: "row-actions" },
         h("button", { class: "btn btn-quiet btn-sm", type: "button", onclick: () => window.print() }, icon("print"), "Imprimir informe"),
         onDelete ? h("button", { class: "btn btn-quiet btn-sm btn-danger-text", type: "button", onclick: onDelete }, "Eliminar del historial") : null),

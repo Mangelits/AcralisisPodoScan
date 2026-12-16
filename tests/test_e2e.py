@@ -74,6 +74,28 @@ def test_parity_with_training_notebook(client, case, tol):
     assert result["risk"] == {"bajo": "low", "medio": "medium", "alto": "high"}[case["risk"]]
 
 
+def optional_parity_cases():
+    """Casos de paridad de los modelos opcionales (p. ej. v5) en models/<nombre>/parity."""
+    out = []
+    for d in sorted((PARITY_DIR.parent).iterdir()) if PARITY_DIR.parent.exists() else []:
+        spec_path = d / "parity" / "expected.json"
+        if d.is_dir() and spec_path.exists() and d.name != "parity":
+            spec = json.loads(spec_path.read_text(encoding="utf-8"))
+            out += [(d.name, c, spec["tolerance"]) for c in spec["cases"]]
+    return out
+
+
+@pytest.mark.parametrize("name,case,tol", optional_parity_cases(), ids=lambda v: v if isinstance(v, str) else "")
+def test_parity_optional_model(client, name, case, tol):
+    """Un modelo opcional, elegido en la petición, da la misma probabilidad que su notebook."""
+    data = (PARITY_DIR.parent / name / "parity" / case["file"]).read_bytes()
+    r = client.post("/api/analyze", files={"image": (case["file"], data, "image/jpeg")},
+                    data={"patient_code": "TEST-PARIDAD", "site": "planta", "model": name})
+    assert r.status_code == 200, r.text
+    assert r.json()["model"] == name
+    assert abs(r.json()["result"]["probability"] - case["probability"]) < tol, (r.json()["result"]["probability"], case["probability"])
+
+
 def test_analysis_has_report_fields(client):
     r = client.post("/api/analyze", files={"image": ("lesion.png", png_bytes((600, 400)), "image/png")},
                     data={"patient_code": "TEST-HIST"})

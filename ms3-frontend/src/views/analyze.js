@@ -1,5 +1,5 @@
 // Nuevo análisis: datos del paciente, imagen y resultado (la lente).
-import { runAnalysis, state } from "../data.js";
+import { api, runAnalysis, state } from "../data.js";
 import { SITES, h, icon, select, field, toast } from "../ui.js";
 import { licenseNotice } from "./dashboard.js";
 import { renderReport } from "./report.js";
@@ -34,7 +34,20 @@ export function renderAnalyze(main) {
   ["dragleave", "drop"].forEach((ev) => drop.addEventListener(ev, () => drop.classList.remove("is-over")));
   drop.addEventListener("drop", (e) => { e.preventDefault(); setFile(e.dataTransfer.files[0]); });
 
+  // Modelos: el principal siempre; los opcionales (p. ej. v5) solo si el servidor los tiene cargados.
+  const modelSelect = h("select", { name: "model" }, h("option", { value: "v4" }, "v4 · principal (recomendado)"));
+  const modelHelp = h("p", { class: "help", id: "an-model-help" }, "El modelo principal es el validado para la consulta.");
+  modelSelect.setAttribute("aria-describedby", "an-model-help");
+  api("/models").then((info) => {
+    const extra = info.available.filter((m) => m.name !== info.default);
+    for (const m of extra) {
+      modelSelect.append(h("option", { value: m.name }, `${m.name} · alternativo, experimental`));
+    }
+    if (extra.length) modelHelp.textContent = "Los modelos alternativos sirven para comparar. Su resultado no sustituye al principal: el de la validación externa no ha superado al v4.";
+  }).catch(() => {});
+
   const form = h("form", { class: "analyze-form", novalidate: true },
+    field("an-model", "Modelo", modelSelect), modelHelp,
     field("an-patient", "Código de paciente", h("input", { name: "patient_code", maxlength: "40", pattern: "[A-Za-z0-9_\\-]*", autocomplete: "off", placeholder: "P-0042" }),
       "Un seudónimo: letras, números y guiones. Nunca el nombre del paciente."),
     field("an-site", "Localización", select("site", SITES, state.profile.defaultSite || "planta")),

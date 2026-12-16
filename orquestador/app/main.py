@@ -77,10 +77,18 @@ async def health() -> dict:
     return {"status": "ok" if ok else "degraded", "services": out}
 
 
-@app.get("/api/model")
-async def model() -> dict:
+@app.get("/api/models")
+async def models() -> dict:
+    """Modelos disponibles para analizar (el principal y los opcionales)."""
     async with httpx.AsyncClient(timeout=TIMEOUT) as client:
-        card = await call(client, "ms4-modelo", "GET", "/model-card")
+        return await call(client, "ms4-modelo", "GET", "/models")
+
+
+@app.get("/api/model")
+async def model(name: str | None = None) -> dict:
+    async with httpx.AsyncClient(timeout=TIMEOUT) as client:
+        params = {"model": name} if name else None
+        card = await call(client, "ms4-modelo", "GET", "/model-card", params=params)
     return {k: card.get(k) for k in ("name", "version", "candidate", "task", "intended_use",
                                      "thresholds", "risk_levels", "metrics", "data", "limitations")}
 
@@ -99,10 +107,12 @@ async def me(authorization: str = Header(default="")) -> dict:
 async def analyze(image: UploadFile = File(...),
                   user: User = Depends(require_licensed_user),
                   patient_code: str = Form("", max_length=40, pattern=r"^[A-Za-z0-9_\-]*$"),
-                  site: str = Form("planta", pattern=r"^(planta|palma|uña|otro)$")) -> dict:
+                  site: str = Form("planta", pattern=r"^(planta|palma|uña|otro)$"),
+                  model: str = Form("v4", pattern=r"^[a-z0-9]{1,12}$")) -> dict:
     t0, timings = time.perf_counter(), {}
     async with httpx.AsyncClient(timeout=TIMEOUT) as client:
-        card = await call(client, "ms4-modelo", "GET", "/model-card")
+        # El preprocesado lo dicta la model card del modelo elegido (no del principal).
+        card = await call(client, "ms4-modelo", "GET", "/model-card", params={"model": model})
         inp = card["input"]
 
         t = time.perf_counter()
@@ -117,7 +127,7 @@ async def analyze(image: UploadFile = File(...),
         timings["preprocesado_ms"] = round((time.perf_counter() - t) * 1000)
 
         t = time.perf_counter()
-        pred = await call(client, "ms4-modelo", "POST", "/predict", json={"tensor": pre["tensor"]})
+        pred = await call(client, "ms4-modelo", "POST", "/predict", json={"tensor": pre["tensor"], "model": model})
         timings["modelo_ms"] = round((time.perf_counter() - t) * 1000)
 
         referral = None
@@ -145,6 +155,7 @@ async def analyze(image: UploadFile = File(...),
         },
         "explanation": pred.get("cam"),   # mapa de calor (CAM) sobre la región analizada
         "referral": referral,
+        "model": pred["model"],
         "model_version": pred["model_version"],
         "timings": timings,
         "disclaimer": DISCLAIMER,

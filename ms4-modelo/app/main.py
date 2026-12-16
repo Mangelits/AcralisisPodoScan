@@ -104,37 +104,64 @@ def describe_cam(cam: np.ndarray) -> dict:
     }
 
 
-MODEL: Model | None = None
-LOAD_ERROR: str | None = None
+# Modelos disponibles. El principal (v4) va en MODEL_DIR; los opcionales en subcarpetas
+# (MODEL_DIR/v5, …). Todos comparten el preprocesado; cada uno aporta su propia model card.
+DEFAULT_MODEL = "v4"
+MODELS: dict[str, Model] = {}
+LOAD_ERRORS: dict[str, str] = {}
+
+
+def _discover() -> dict[str, Path]:
+    found = {DEFAULT_MODEL: MODEL_DIR}
+    if MODEL_DIR.exists():
+        for sub in sorted(MODEL_DIR.iterdir()):
+            if sub.is_dir() and (sub / "acralis_model.onnx").exists() and (sub / "model_card.json").exists():
+                found[sub.name] = sub
+    return found
 
 
 @app.on_event("startup")
-def load_model() -> None:
-    global MODEL, LOAD_ERROR
-    try:
-        MODEL = Model(MODEL_DIR)
-    except Exception as e:  # el servicio arranca igualmente e informa en /health
-        LOAD_ERROR = f"{type(e).__name__}: {e}"
+def load_models() -> None:
+    for name, path in _discover().items():
+        try:
+            MODELS[name] = Model(path)
+        except Exception as e:  # un modelo roto no tumba los demás; se informa en /health
+            LOAD_ERRORS[name] = f"{type(e).__name__}: {e}"
 
 
-def require_model() -> Model:
-    if MODEL is None:
-        raise HTTPException(503, f"Modelo no cargado desde {MODEL_DIR}: {LOAD_ERROR}")
-    return MODEL
+def require_model(name: str | None = None) -> Model:
+    name = name or DEFAULT_MODEL
+    if name not in MODELS:
+        if name in LOAD_ERRORS:
+            raise HTTPException(503, f"El modelo «{name}» no se ha podido cargar: {LOAD_ERRORS[name]}")
+        raise HTTPException(404, f"Modelo desconocido: «{name}». Disponibles: {', '.join(MODELS)}.")
+    return MODELS[name]
 
 
 @app.get("/health")
 def health() -> dict:
-    if MODEL is None:
-        return {"status": "degraded", "service": "ms4-modelo", "model_loaded": False, "error": LOAD_ERROR}
+    default = MODELS.get(DEFAULT_MODEL)
+    if default is None:
+        return {"status": "degraded", "service": "ms4-modelo", "model_loaded": False,
+                "error": LOAD_ERRORS.get(DEFAULT_MODEL)}
     return {"status": "ok", "service": "ms4-modelo", "model_loaded": True,
-            "model_version": MODEL.card["version"], "candidate": MODEL.card.get("candidate"),
-            "heatmap": bool(MODEL.taps), "heatmap_error": MODEL.cam_error}
+            "model_version": default.card["version"], "candidate": default.card.get("candidate"),
+            "heatmap": bool(default.taps), "heatmap_error": default.cam_error,
+            "models": {n: m.card["version"] for n, m in MODELS.items()},
+            "load_errors": LOAD_ERRORS}
+
+
+@app.get("/models")
+def models() -> dict:
+    return {"default": DEFAULT_MODEL,
+            "available": [{"name": n, "version": m.card["version"], "candidate": m.card.get("candidate")}
+                          for n, m in MODELS.items()],
+            "failed": LOAD_ERRORS}
 
 
 @app.get("/model-card")
-def model_card() -> dict:
-    return require_model().card
+def model_card(model: str | None = None) -> dict:
+    return require_model(model).card
 
 
 class Tensor(BaseModel):
@@ -146,11 +173,13 @@ class Tensor(BaseModel):
 class PredictRequest(BaseModel):
     tensor: Tensor
     explain: bool = True   # devolver el mapa de calor (CAM)
+    model: str | None = None   # nombre del modelo (por defecto, el principal)
 
 
 @app.post("/predict")
 def predict(req: PredictRequest) -> dict:
-    model = require_model()
+    model = require_model(req.model)
+    name = req.model or DEFAULT_MODEL
     t = req.tensor
     expected = [3, model.img_size, model.img_size]
     if t.dtype != "float32" or t.shape != expected:
@@ -164,6 +193,7 @@ def predict(req: PredictRequest) -> dict:
     card = model.card
     return {
         **out,
+        "model": name,
         "thresholds": {"referral": model.t_referral, "high": model.t_high},
         "model_version": card["version"],
         "inference_ms": round((time.perf_counter() - t0) * 1000, 1),
