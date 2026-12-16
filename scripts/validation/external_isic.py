@@ -71,10 +71,11 @@ def download(url: str, dst: Path) -> bool:
 
 
 # ----------------------------------------------------------------------------- fetch
-def fetch(data_dir: Path, limit: int | None, workers: int) -> None:
+def fetch(data_dir: Path, limit: int | None, workers: int, derm_csv: Path | None = None) -> list[dict]:
+    """Descarga el conjunto externo; devuelve sus metadatos (también en data_dir/metadata.csv)."""
     img_dir = data_dir / "images"
     img_dir.mkdir(parents=True, exist_ok=True)
-    derm_csv = ROOT / "data" / "raw" / "derm12345" / "derm12345.csv"
+    derm_csv = derm_csv or ROOT / "data" / "raw" / "derm12345" / "derm12345.csv"
     if not derm_csv.exists():
         sys.exit(f"Falta {derm_csv}: ejecuta antes scripts/datasets/download_derm12345.py")
     with open(derm_csv, newline="", encoding="utf-8") as f:
@@ -134,6 +135,7 @@ def fetch(data_dir: Path, limit: int | None, workers: int) -> None:
         w.writeheader()
         w.writerows(rows)
     print(f"Hecho: {ok} descargadas → {data_dir / 'metadata.csv'}")
+    return rows
 
 
 # -------------------------------------------------------------------------- evaluate
@@ -206,15 +208,17 @@ def cam_in_box(cam: np.ndarray, info, img_size: int) -> dict | None:
             "box_area_frac": float(inside.mean())}
 
 
-def evaluate(data_dir: Path, out: Path) -> None:
+def evaluate(data_dir: Path, out: Path, model_dir: Path | None = None) -> dict:
+    """Evalúa el modelo de model_dir (por defecto models/) y devuelve el informe."""
+    model_dir = model_dir or ROOT / "models"
     import onnx
     import onnxruntime as ort
     from PIL import Image
 
     pre = load_module("acralis_pre", ROOT / "ms2-procesamiento" / "app" / "preprocessing.py")
     cam_mod = load_module("acralis_cam", ROOT / "ms4-modelo" / "app" / "cam.py")
-    card = json.loads((ROOT / "models" / "model_card.json").read_text(encoding="utf-8"))
-    graph, taps = cam_mod.add_cam_outputs(onnx.load(str(ROOT / "models" / "acralis_model.onnx")))
+    card = json.loads((model_dir / "model_card.json").read_text(encoding="utf-8"))
+    graph, taps = cam_mod.add_cam_outputs(onnx.load(str(model_dir / "acralis_model.onnx")))
     sess = ort.InferenceSession(graph.SerializeToString(), providers=["CPUExecutionProvider"])
     names = [sess.get_outputs()[0].name] + [t.feature for t in taps]
     S, cache, margin = card["input"]["img_size"], card["input"]["cache_size"], card["input"]["crop_margin"]
@@ -307,6 +311,7 @@ def evaluate(data_dir: Path, out: Path) -> None:
     print(f"  CAM: pointing game {report['cam_melanomas']['pointing_game']}, "
           f"evidencia en la lesión {report['cam_melanomas']['fraccion_evidencia_en_lesion']}")
     print(f"Informe: {out / 'external_report.json'}")
+    return report
 
 
 def breakdown_counts(preds, key):
@@ -392,11 +397,13 @@ def main() -> None:
     ap.add_argument("--out", type=Path, default=DEFAULT_OUT)
     ap.add_argument("--limit", type=int, default=None, help="prueba: N imágenes por clase")
     ap.add_argument("--workers", type=int, default=8)
+    ap.add_argument("--model-dir", type=Path, default=None, help="carpeta con acralis_model.onnx y model_card.json")
+    ap.add_argument("--derm-csv", type=Path, default=None, help="derm12345.csv (para excluir esas imágenes)")
     args = ap.parse_args()
     if args.step in ("fetch", "all"):
-        fetch(args.data, args.limit, args.workers)
+        fetch(args.data, args.limit, args.workers, args.derm_csv)
     if args.step in ("evaluate", "all"):
-        evaluate(args.data, args.out)
+        evaluate(args.data, args.out, args.model_dir)
 
 
 if __name__ == "__main__":
