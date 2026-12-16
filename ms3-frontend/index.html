@@ -1,150 +1,499 @@
 <!doctype html>
-<html lang="es" data-theme="dark">
+<html lang="es" data-theme="light">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="description" content="Acralis AI · triaje del melanoma acral lentiginoso. Herramienta de apoyo, no diagnostica." />
-    <meta name="color-scheme" content="dark light" />
-    <title>Acralis AI · Triaje de lesiones acrales</title>
-    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%235eead4'/%3E%3Ccircle cx='16' cy='16' r='6' fill='%230f1419'/%3E%3C/svg%3E" />
+    <meta name="description" content="AcralisisPodoScan · apoyo al triaje del melanoma acral en podología. Herramienta de apoyo a la decisión clínica; no diagnostica." />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#134E6F" />
+    <title>AcralisisPodoScan · Triaje de lesiones acrales</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='10' fill='%23134E6F'/%3E%3Cpath d='M9 15v-4a2 2 0 0 1 2-2h4M25 9h4a2 2 0 0 1 2 2v4M31 25v4a2 2 0 0 1-2 2h-4M15 31h-4a2 2 0 0 1-2-2v-4' fill='none' stroke='%236CCFC5' stroke-width='2.6' stroke-linecap='round'/%3E%3Cellipse cx='20' cy='21.5' rx='4.6' ry='7.2' fill='white'/%3E%3C/svg%3E" />
     <script>
-      // Tema antes de pintar, para evitar parpadeo.
-      document.documentElement.dataset.theme = localStorage.getItem("acralis-theme") ||
-        (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
+      // Tema antes de pintar, para evitar parpadeo. Claro por defecto (paleta de marca).
+      document.documentElement.dataset.theme = localStorage.getItem("acralis-theme") || "light";
+      document.documentElement.classList.add("js");
     </script>
   </head>
   <body>
     <a class="skip-link" href="#main">Saltar al contenido principal</a>
 
-    <header class="topbar">
-      <div class="brand">
-        <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="14"/><circle cx="16" cy="16" r="6" class="brand-core"/></svg>
-        <div>
-          <p class="brand-name">Acralis AI</p>
-          <p class="brand-tag">Triaje de lesiones pigmentadas acrales</p>
+    <!-- ============ Cabecera fija ============ -->
+    <header class="site-header" id="site-header">
+      <div class="container header-inner">
+        <a class="brand" href="#/inicio" aria-label="AcralisisPodoScan, ir al inicio">
+          <svg class="brand-mark" viewBox="0 0 40 40" aria-hidden="true">
+            <rect class="bm-bg" width="40" height="40" rx="10" />
+            <path class="bm-scan" d="M9 15v-4a2 2 0 0 1 2-2h4M25 9h4a2 2 0 0 1 2 2v4M31 25v4a2 2 0 0 1-2 2h-4M15 31h-4a2 2 0 0 1-2-2v-4" fill="none" stroke-width="2.6" stroke-linecap="round" />
+            <ellipse class="bm-foot" cx="20" cy="22" rx="4.6" ry="7.2" />
+            <circle class="bm-foot" cx="16.6" cy="12.6" r="1.4" /><circle class="bm-foot" cx="19.6" cy="11.6" r="1.5" /><circle class="bm-foot" cx="22.8" cy="12.2" r="1.3" />
+          </svg>
+          <span class="brand-text">
+            <span class="brand-name">Acralisis<span>PodoScan</span></span>
+            <span class="brand-tag">Triaje de lesiones acrales</span>
+          </span>
+        </a>
+
+        <nav class="primary-nav" id="primary-nav" aria-label="Secciones">
+          <ul class="nav-list">
+            <li><a class="nav-link" href="#/inicio" data-route="inicio"><i data-icon="home"></i>Inicio</a></li>
+            <li><a class="nav-link" href="#/analisis" data-route="analisis"><i data-icon="scan-search"></i>Nuevo análisis</a></li>
+            <li><a class="nav-link" href="#/historial" data-route="historial"><i data-icon="history"></i>Historial</a></li>
+            <li><a class="nav-link" href="#/modelo" data-route="modelo"><i data-icon="cpu"></i>Modelo</a></li>
+            <li><a class="nav-link" href="#/perfil" data-route="perfil"><i data-icon="users"></i>Perfiles</a></li>
+            <li aria-hidden="true" class="nav-indicator"></li>
+          </ul>
+        </nav>
+
+        <div class="header-tools">
+          <p id="system-status" class="status-pill" role="status" aria-live="polite">
+            <span class="dot" aria-hidden="true"></span><span class="status-text">Comprobando el sistema…</span>
+          </p>
+          <button id="theme-toggle" class="icon-btn" type="button" aria-pressed="false">
+            <i data-icon="moon"></i><span class="theme-label visually-hidden">Modo oscuro</span>
+          </button>
+          <div class="profile-menu" id="profile-menu">
+            <button id="profile-button" class="profile-btn" type="button" aria-expanded="false" aria-controls="profile-popover">
+              <span class="avatar is-guest" id="profile-avatar" aria-hidden="true"><i data-icon="user"></i></span>
+              <span class="profile-btn-text">
+                <span class="profile-btn-name" id="profile-name">Sin perfil</span>
+                <span class="profile-btn-role" id="profile-role">Invitado</span>
+              </span>
+              <i data-icon="chevron-down" class="chev"></i>
+              <span class="visually-hidden">· menú de perfil</span>
+            </button>
+            <div id="profile-popover" class="popover" hidden></div>
+          </div>
+          <button id="nav-toggle" class="icon-btn nav-toggle" type="button" aria-expanded="false" aria-controls="primary-nav">
+            <i data-icon="menu"></i><span class="visually-hidden">Abrir menú de secciones</span>
+          </button>
         </div>
-      </div>
-      <div class="topbar-actions">
-        <p id="system-status" class="status-pill" role="status" aria-live="polite">
-          <span class="dot" aria-hidden="true"></span><span class="status-text">Comprobando el sistema…</span>
-        </p>
-        <button id="theme-toggle" class="btn btn-ghost" type="button" aria-pressed="false">
-          <span aria-hidden="true">◐</span> <span class="theme-label">Modo claro</span>
-        </button>
       </div>
     </header>
 
-    <p class="disclaimer-bar" role="note">
-      <strong>Herramienta de apoyo al triaje. No diagnostica.</strong>
-      La decisión clínica y, en su caso, la biopsia corresponden al profesional sanitario.
-    </p>
+    <!-- Aviso clínico permanente -->
+    <aside class="clinical-banner disclaimer-bar" aria-label="Aviso clínico">
+      <div class="container">
+        <i data-icon="shield-alert"></i>
+        <p><strong>Herramienta de apoyo a la decisión clínica. No sustituye el diagnóstico profesional.</strong>
+          La decisión clínica y, en su caso, la biopsia corresponden al profesional sanitario.</p>
+      </div>
+    </aside>
 
-    <main id="main" class="layout" tabindex="-1">
-      <!-- Nuevo análisis -->
-      <section class="card" aria-labelledby="new-title">
-        <h1 id="new-title" class="card-title">Nuevo análisis</h1>
-        <form id="analyze-form" novalidate>
-          <div class="field-row">
-            <div class="field">
-              <label for="patient-code">Código de paciente <span class="optional">(seudónimo, opcional)</span></label>
-              <input id="patient-code" name="patient_code" type="text" maxlength="40" autocomplete="off"
-                     pattern="[A-Za-z0-9_\-]*" inputmode="text" aria-describedby="patient-help" placeholder="P-0001" />
-              <p id="patient-help" class="help">Solo letras, números, guion y guion bajo. Nunca el nombre real.</p>
+    <main id="main" tabindex="-1">
+      <!-- ================= INICIO ================= -->
+      <section id="view-inicio" class="view" data-view="inicio" aria-labelledby="home-title">
+        <div class="hero">
+          <div class="container hero-grid">
+            <div>
+              <p class="eyebrow" data-reveal>Podología · Dermatoscopia acral</p>
+              <h1 id="home-title" tabindex="-1" data-reveal style="--i:1">Triaje del melanoma acral, <span class="accent">en tu consulta</span></h1>
+              <p class="lead" data-reveal style="--i:2">Analiza una imagen dermatoscópica de planta, palma o uña y obtén en segundos un nivel de riesgo explicado, con mapa de atención del modelo y criterios de derivación.</p>
+              <p class="hero-greeting" id="hero-greeting" data-reveal style="--i:2" hidden></p>
+              <div class="hero-actions" data-reveal style="--i:3">
+                <a class="btn btn-primary btn-lg" href="#/analisis">Iniciar nuevo análisis <i data-icon="arrow-right" class="arrow"></i></a>
+                <a class="btn btn-accent btn-lg" href="#/historial">Consultar historial <i data-icon="arrow-right" class="arrow"></i></a>
+              </div>
+              <ul class="hero-trust" data-reveal style="--i:4">
+                <li><i data-icon="shield-check"></i>Datos seudonimizados</li>
+                <li><i data-icon="eye"></i>Resultado explicable</li>
+                <li><i data-icon="stethoscope"></i>Apoyo, no diagnóstico</li>
+              </ul>
             </div>
-            <div class="field">
-              <label for="site">Localización</label>
-              <select id="site" name="site">
-                <option value="planta">Planta del pie</option>
-                <option value="palma">Palma de la mano</option>
-                <option value="uña">Uña / lecho ungueal</option>
-                <option value="otro">Otra</option>
-              </select>
+            <div class="hero-art" data-reveal style="--i:2" aria-hidden="true">
+              <svg viewBox="0 0 420 380">
+                <defs>
+                  <linearGradient id="hg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1E6A93"/><stop offset="1" stop-color="#0A2E42"/></linearGradient>
+                  <radialGradient id="hot" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#FFD54A" stop-opacity=".9"/><stop offset=".55" stop-color="#FF8A1F" stop-opacity=".55"/><stop offset="1" stop-color="#FF3B30" stop-opacity="0"/></radialGradient>
+                  <clipPath id="screen"><rect x="40" y="30" width="340" height="320" rx="28"/></clipPath>
+                </defs>
+                <rect x="40" y="30" width="340" height="320" rx="28" fill="url(#hg)"/>
+                <g clip-path="url(#screen)">
+                  <g stroke="#6CCFC5" stroke-opacity=".12">
+                    <path d="M40 90h340M40 150h340M40 210h340M40 270h340M100 30v320M160 30v320M220 30v320M280 30v320M340 30v320"/>
+                  </g>
+                  <g class="float">
+                    <path d="M210 92c34 0 52 30 52 74 0 44-14 62-12 100 2 34-12 54-40 54s-44-22-40-56c4-36-12-56-12-98 0-44 18-74 52-74z" fill="#6CCFC5" fill-opacity=".12" stroke="#6CCFC5" stroke-width="2.5"/>
+                    <circle cx="178" cy="74" r="9" fill="none" stroke="#6CCFC5" stroke-width="2.5"/>
+                    <circle cx="200" cy="64" r="10" fill="none" stroke="#6CCFC5" stroke-width="2.5"/>
+                    <circle cx="224" cy="66" r="8.5" fill="none" stroke="#6CCFC5" stroke-width="2.5"/>
+                    <circle cx="243" cy="74" r="7" fill="none" stroke="#6CCFC5" stroke-width="2.5"/>
+                    <circle cx="258" cy="86" r="6" fill="none" stroke="#6CCFC5" stroke-width="2.5"/>
+                    <circle class="pulse" cx="222" cy="214" r="34" fill="url(#hot)"/>
+                    <circle cx="222" cy="214" r="8" fill="#4a2a1a"/>
+                    <rect x="180" y="172" width="84" height="84" rx="10" fill="none" stroke="#fff" stroke-width="3"/>
+                    <rect x="180" y="172" width="84" height="84" rx="10" fill="none" stroke="#134E6F" stroke-width="1.2" transform="translate(3 3) scale(.97)" transform-origin="222 214"/>
+                    <path d="M180 186v-6a8 8 0 0 1 8-8h6M250 172h6a8 8 0 0 1 8 8v6M264 242v6a8 8 0 0 1-8 8h-6M194 256h-6a8 8 0 0 1-8-8v-6" fill="none" stroke="#6CCFC5" stroke-width="5" stroke-linecap="round"/>
+                  </g>
+                  <rect class="scanline" x="40" y="70" width="340" height="3" fill="#6CCFC5" opacity=".85"/>
+                </g>
+              </svg>
+              <span class="hero-chip c1"><i data-icon="triangle-alert"></i>Requiere revisión</span>
+              <span class="hero-chip c2"><i data-icon="layers"></i>Mapa de atención CAM</span>
             </div>
           </div>
+        </div>
 
-          <div class="field">
-            <span class="label" id="image-label">Imagen dermatoscópica de la lesión</span>
-            <label id="dropzone" class="dropzone" for="image" aria-describedby="capture-tips">
-              <input id="image" name="image" type="file" accept="image/jpeg,image/png" class="visually-hidden" aria-labelledby="image-label" />
-              <img id="image-preview" class="preview" alt="" hidden />
-              <span id="dropzone-text" class="dropzone-text">
-                <strong>Elige una imagen</strong> o arrástrala aquí
-                <span class="help">JPEG o PNG · mínimo 224 px · máximo 15 MB</span>
-              </span>
-            </label>
+        <section class="section" aria-labelledby="features-title">
+          <div class="container">
+            <div class="section-head center">
+              <p class="eyebrow" data-reveal>Cómo te ayuda</p>
+              <h2 id="features-title" class="section-title" data-reveal style="--i:1">Un flujo pensado para la consulta</h2>
+            </div>
+            <div class="features">
+              <article class="feature" data-reveal style="--i:0">
+                <span class="feature-icon"><i data-icon="camera"></i></span>
+                <h3>Captura guiada</h3>
+                <p>Indicaciones de encuadre e iluminación y aviso automático si la imagen tiene poca calidad.</p>
+              </article>
+              <article class="feature" data-reveal style="--i:1">
+                <span class="feature-icon"><i data-icon="cpu"></i></span>
+                <h3>Análisis en segundos</h3>
+                <p>Ingesta, preprocesado y conjunto de 5 modelos con probabilidad calibrada.</p>
+              </article>
+              <article class="feature" data-reveal style="--i:2">
+                <span class="feature-icon"><i data-icon="layers"></i></span>
+                <h3>Resultado explicable</h3>
+                <p>Mapa de activación del modelo sobre la región analizada y reparto por zonas en tabla.</p>
+              </article>
+              <article class="feature" data-reveal style="--i:3">
+                <span class="feature-icon"><i data-icon="send"></i></span>
+                <h3>Derivación con criterio</h3>
+                <p>Umbrales explícitos, prioridad de derivación y marcadores genómicos orientativos.</p>
+              </article>
+            </div>
           </div>
+        </section>
 
-          <details id="capture-tips" class="tips">
-            <summary>Guía de captura</summary>
-            <ul>
-              <li>Usa dermatoscopio: el modelo se entrenó con imágenes dermatoscópicas.</li>
-              <li>Centra la lesión y que ocupe buena parte del encuadre.</li>
-              <li>Luz uniforme, sin reflejos ni sombras; mantén el dispositivo estable.</li>
-              <li>Limpia la zona y evita pelos o restos sobre la lesión.</li>
-            </ul>
-          </details>
-
-          <div class="actions">
-            <button id="submit" class="btn btn-primary" type="submit" disabled>Analizar lesión</button>
-            <button id="reset" class="btn btn-ghost" type="button">Limpiar</button>
+        <section class="section section-alt" aria-labelledby="explore-title">
+          <div class="container">
+            <div class="section-head">
+              <p class="eyebrow" data-reveal>Explora</p>
+              <h2 id="explore-title" class="section-title" data-reveal style="--i:1">Todo lo que necesitas en cada visita</h2>
+            </div>
+            <div class="cards">
+              <article class="media-card" data-reveal style="--i:0">
+                <div class="media" aria-hidden="true">
+                  <svg viewBox="0 0 320 180" preserveAspectRatio="xMidYMid slice"><rect width="320" height="180" fill="#134E6F"/><circle cx="250" cy="30" r="90" fill="#6CCFC5" opacity=".12"/>
+                    <rect x="110" y="40" width="100" height="100" rx="14" fill="none" stroke="#fff" stroke-width="3"/><path d="M110 62v-8a14 14 0 0 1 14-14h8M188 40h8a14 14 0 0 1 14 14v8M210 118v8a14 14 0 0 1-14 14h-8M132 140h-8a14 14 0 0 1-14-14v-8" stroke="#6CCFC5" stroke-width="6" fill="none" stroke-linecap="round"/><circle cx="160" cy="90" r="16" fill="#4a2a1a"/><circle cx="160" cy="90" r="26" fill="none" stroke="#6CCFC5" stroke-dasharray="4 5" stroke-width="2"/></svg>
+                </div>
+                <div class="body">
+                  <h3>Nuevo análisis</h3>
+                  <p>Seudonimiza al paciente, indica la localización y sube la imagen dermatoscópica.</p>
+                  <a class="link-arrow" href="#/analisis"><span>Empezar</span> <i data-icon="arrow-right" class="arrow"></i></a>
+                </div>
+              </article>
+              <article class="media-card" data-reveal style="--i:1">
+                <div class="media" aria-hidden="true">
+                  <svg viewBox="0 0 320 180" preserveAspectRatio="xMidYMid slice"><rect width="320" height="180" fill="#0F405C"/><g stroke="#6CCFC5" stroke-opacity=".18"><path d="M30 40h260M30 80h260M30 120h260"/></g>
+                    <path d="M40 140 L95 128 L150 118 L205 88 L270 52" fill="none" stroke="#6CCFC5" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M30 104h260" stroke="#FFC86B" stroke-width="2" stroke-dasharray="7 6"/>
+                    <g fill="#0F405C" stroke="#fff" stroke-width="3"><circle cx="40" cy="140" r="6"/><circle cx="95" cy="128" r="6"/><circle cx="150" cy="118" r="6"/><circle cx="205" cy="88" r="6"/><circle cx="270" cy="52" r="7"/></g></svg>
+                </div>
+                <div class="body">
+                  <h3>Evolución del paciente</h3>
+                  <p>Filtra por código de paciente y revisa cómo cambia la probabilidad entre visitas.</p>
+                  <a class="link-arrow" href="#/historial"><span>Ver historial</span> <i data-icon="arrow-right" class="arrow"></i></a>
+                </div>
+              </article>
+              <article class="media-card" data-reveal style="--i:2">
+                <div class="media" aria-hidden="true">
+                  <svg viewBox="0 0 320 180" preserveAspectRatio="xMidYMid slice"><rect width="320" height="180" fill="#0A2E42"/>
+                    <g fill="#6CCFC5"><rect x="60" y="110" width="28" height="40" rx="4" opacity=".55"/><rect x="104" y="80" width="28" height="70" rx="4" opacity=".7"/><rect x="148" y="50" width="28" height="100" rx="4"/><rect x="192" y="66" width="28" height="84" rx="4" opacity=".85"/><rect x="236" y="96" width="28" height="54" rx="4" opacity=".6"/></g><path d="M50 150h224" stroke="#fff" stroke-width="2"/></svg>
+                </div>
+                <div class="body">
+                  <h3>Transparencia del modelo</h3>
+                  <p>Versión, métricas de validación con intervalos de confianza y limitaciones conocidas.</p>
+                  <a class="link-arrow" href="#/modelo"><span>Sobre el modelo</span> <i data-icon="arrow-right" class="arrow"></i></a>
+                </div>
+              </article>
+            </div>
           </div>
-          <p id="form-error" class="form-error" role="alert" hidden></p>
-        </form>
+        </section>
+
+        <section class="section" aria-labelledby="recent-title">
+          <div class="container dashboard">
+            <div class="card" data-reveal>
+              <div class="card-head">
+                <h2 id="recent-title" class="card-title"><i data-icon="clock"></i>Actividad reciente</h2>
+                <a class="link-arrow" href="#/historial"><span>Todo el historial</span> <i data-icon="arrow-right" class="arrow"></i></a>
+              </div>
+              <div id="recent-body" aria-live="polite" aria-busy="true">
+                <ul class="recent-list" aria-hidden="true">
+                  <li class="sk-row"><span class="skeleton sk-circle"></span><span class="sk-stack"><span class="skeleton sk-line w-50"></span><span class="skeleton sk-line w-30"></span></span></li>
+                  <li class="sk-row"><span class="skeleton sk-circle"></span><span class="sk-stack"><span class="skeleton sk-line w-70"></span><span class="skeleton sk-line w-30"></span></span></li>
+                  <li class="sk-row"><span class="skeleton sk-circle"></span><span class="sk-stack"><span class="skeleton sk-line w-50"></span><span class="skeleton sk-line w-30"></span></span></li>
+                </ul>
+                <span class="visually-hidden">Cargando actividad reciente…</span>
+              </div>
+            </div>
+            <aside class="card" data-reveal style="--i:1" aria-labelledby="levels-title">
+              <h2 id="levels-title" class="card-title"><i data-icon="gauge"></i>Niveles de riesgo</h2>
+              <p class="muted" style="margin-bottom:var(--space-4)">Cada nivel se indica con icono, texto y color, nunca solo con color.</p>
+              <ul class="recent-list">
+                <li><span class="badge" data-risk="low"><i data-icon="circle-check"></i>Riesgo bajo</span> <span class="muted">· Seguimiento habitual</span></li>
+                <li><span class="badge" data-risk="medium"><i data-icon="triangle-alert"></i>Riesgo intermedio</span> <span class="muted">· Requiere revisión</span></li>
+                <li><span class="badge" data-risk="high"><i data-icon="octagon-alert"></i>Riesgo alto</span> <span class="muted">· Derivación preferente</span></li>
+              </ul>
+            </aside>
+          </div>
+        </section>
       </section>
 
-      <!-- Resultado -->
-      <section id="result" class="card result" aria-labelledby="result-title" aria-live="polite" aria-busy="false">
-        <h2 id="result-title" class="card-title">Resultado</h2>
-        <div id="result-empty" class="empty">
-          <p>Sube una imagen para obtener la valoración de riesgo.</p>
+      <!-- ================= NUEVO ANÁLISIS ================= -->
+      <section id="view-analisis" class="view" data-view="analisis" aria-labelledby="new-title" hidden>
+        <header class="view-head">
+          <div class="container">
+            <p class="eyebrow">Sección 1 · Análisis</p>
+            <h1 id="new-title" tabindex="-1">Nuevo análisis</h1>
+            <p class="lead">Sube una imagen dermatoscópica de la lesión. El resultado aparece a la derecha y puede imprimirse como informe.</p>
+          </div>
+        </header>
+        <div class="view-body">
+          <div class="container analysis-grid">
+            <section class="card form-card" aria-labelledby="form-title">
+              <h2 id="form-title" class="card-title"><i data-icon="upload"></i>Datos y captura</h2>
+              <form id="analyze-form" novalidate>
+                <div class="field-row">
+                  <div class="field">
+                    <label for="patient-code">Código de paciente <span class="optional">(seudónimo, opcional)</span></label>
+                    <div class="input-wrap">
+                      <i data-icon="badge-id"></i>
+                      <input id="patient-code" name="patient_code" type="text" maxlength="40" autocomplete="off"
+                             pattern="[A-Za-z0-9_\-]*" inputmode="text" aria-describedby="patient-help" placeholder="P-0001" />
+                    </div>
+                    <p id="patient-help" class="help">Solo letras, números, guion y guion bajo. Nunca el nombre real.</p>
+                  </div>
+                  <div class="field">
+                    <label for="site">Localización</label>
+                    <div class="input-wrap">
+                      <i data-icon="map-pin"></i>
+                      <select id="site" name="site">
+                        <option value="planta">Planta del pie</option>
+                        <option value="palma">Palma de la mano</option>
+                        <option value="uña">Uña / lecho ungueal</option>
+                        <option value="otro">Otra</option>
+                      </select>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="field">
+                  <span class="label" id="image-label">Imagen dermatoscópica de la lesión</span>
+                  <label id="dropzone" class="dropzone" for="image" aria-describedby="capture-tips">
+                    <input id="image" name="image" type="file" accept="image/jpeg,image/png" class="visually-hidden" aria-labelledby="image-label" />
+                    <span class="dz-icon" aria-hidden="true"><i data-icon="upload"></i></span>
+                    <span class="preview-frame scan-frame" id="preview-frame" hidden>
+                      <img id="image-preview" class="preview" alt="" hidden />
+                      <span class="corner tl"></span><span class="corner tr"></span><span class="corner bl"></span><span class="corner br"></span>
+                      <span class="scan-beam"></span>
+                    </span>
+                    <span id="dropzone-text" class="dropzone-text">
+                      <strong>Elige una imagen</strong> o arrástrala aquí
+                      <span class="help">JPEG o PNG · mínimo 224 px · máximo 15 MB</span>
+                    </span>
+                  </label>
+                </div>
+
+                <details id="capture-tips" class="tips">
+                  <summary><i data-icon="camera"></i>Guía de captura<i data-icon="chevron-down" class="chev"></i></summary>
+                  <ul>
+                    <li>Usa dermatoscopio: el modelo se entrenó con imágenes dermatoscópicas.</li>
+                    <li>Centra la lesión y que ocupe buena parte del encuadre.</li>
+                    <li>Luz uniforme, sin reflejos ni sombras; mantén el dispositivo estable.</li>
+                    <li>Limpia la zona y evita pelos o restos sobre la lesión.</li>
+                  </ul>
+                </details>
+
+                <div class="actions">
+                  <button id="submit" class="btn btn-primary btn-lg" type="submit" disabled><i data-icon="scan-search"></i>Analizar lesión</button>
+                  <button id="reset" class="btn btn-ghost btn-lg" type="button"><i data-icon="rotate-ccw"></i>Limpiar</button>
+                </div>
+                <p id="form-error" class="form-error" role="alert" hidden></p>
+              </form>
+            </section>
+
+            <!-- Resultado -->
+            <section id="result" class="card result" aria-labelledby="result-title" aria-live="polite" aria-busy="false">
+              <div class="result-header">
+                <h2 id="result-title" class="card-title"><i data-icon="activity"></i>Resultado</h2>
+              </div>
+              <div class="print-only" id="print-header"></div>
+
+              <div id="result-empty" class="state state-empty">
+                <span class="state-icon"><i data-icon="image"></i></span>
+                <h3>Aún no hay resultado</h3>
+                <p>Sube una imagen para obtener la valoración de riesgo. Verás el nivel, la probabilidad calibrada y el mapa de atención del modelo.</p>
+              </div>
+
+              <div id="result-loading" class="state state-loading" hidden>
+                <p class="loading-head"><span class="btn-spinner" aria-hidden="true"></span>Analizando: ingesta, preprocesado y modelo…</p>
+                <ol class="pipeline" aria-hidden="true">
+                  <li style="--i:0"><i data-icon="upload"></i>Ingesta</li>
+                  <li style="--i:1"><i data-icon="scan"></i>Preprocesado</li>
+                  <li style="--i:2"><i data-icon="cpu"></i>Modelo</li>
+                </ol>
+                <div aria-hidden="true" style="display:grid;gap:var(--space-4)">
+                  <div class="sk-row"><span class="skeleton sk-circle"></span><span class="sk-stack"><span class="skeleton sk-title"></span><span class="skeleton sk-line w-90"></span></span></div>
+                  <div class="sk-grid"><span class="skeleton sk-block"></span><span class="skeleton sk-block"></span></div>
+                  <span class="skeleton sk-line w-90" style="height:16px"></span>
+                  <div class="sk-row"><span class="skeleton sk-img" style="width:42%"></span><span class="sk-stack"><span class="skeleton sk-line w-70"></span><span class="skeleton sk-line w-90"></span><span class="skeleton sk-line w-50"></span></span></div>
+                </div>
+              </div>
+
+              <div id="result-error" class="state state-error" hidden>
+                <span class="state-icon"><i data-icon="wifi-off"></i></span>
+                <h3>No se pudo completar el análisis</h3>
+                <p id="result-error-text">Revisa el mensaje junto al formulario y vuelve a intentarlo.</p>
+                <button id="result-retry" class="btn btn-outline" type="button"><i data-icon="refresh-cw"></i>Reintentar</button>
+              </div>
+
+              <div id="result-body" class="result-body" hidden></div>
+            </section>
+          </div>
         </div>
-        <div id="result-loading" class="loading" hidden>
-          <span class="spinner" aria-hidden="true"></span>
-          <p>Analizando: ingesta, preprocesado y modelo…</p>
-        </div>
-        <div id="result-body" hidden></div>
       </section>
 
-      <!-- Historial -->
-      <section class="card history" aria-labelledby="history-title">
-        <div class="card-head">
-          <h2 id="history-title" class="card-title">Historial</h2>
-          <form id="history-filter" class="inline-form" role="search">
-            <label for="history-patient" class="visually-hidden">Filtrar por código de paciente</label>
-            <input id="history-patient" type="search" placeholder="Filtrar por código de paciente" autocomplete="off" />
-            <button class="btn btn-ghost" type="submit">Filtrar</button>
-          </form>
+      <!-- ================= HISTORIAL ================= -->
+      <section id="view-historial" class="view" data-view="historial" aria-labelledby="history-view-title" hidden>
+        <header class="view-head">
+          <div class="container">
+            <p class="eyebrow">Sección 2 · Seguimiento</p>
+            <h1 id="history-view-title" tabindex="-1">Historial</h1>
+            <p class="lead">Análisis anteriores, del más reciente al más antiguo. Filtra por código de paciente para ver su evolución.</p>
+          </div>
+        </header>
+        <div class="view-body">
+          <div class="container">
+            <section class="card history" aria-labelledby="history-title">
+              <div class="card-head">
+                <h2 id="history-title" class="card-title"><i data-icon="history"></i>Análisis registrados</h2>
+                <form id="history-filter" class="inline-form" role="search">
+                  <label for="history-patient" class="visually-hidden">Filtrar por código de paciente</label>
+                  <div class="input-wrap"><i data-icon="search"></i>
+                    <input id="history-patient" type="search" placeholder="Código de paciente" autocomplete="off" /></div>
+                  <button class="btn btn-primary" type="submit">Filtrar <i data-icon="arrow-right" class="arrow"></i></button>
+                </form>
+              </div>
+              <div id="trend" hidden></div>
+              <div class="table-wrap" id="history-wrap">
+                <table id="history-table">
+                  <caption class="visually-hidden">Análisis anteriores, del más reciente al más antiguo</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">Fecha</th>
+                      <th scope="col">Paciente</th>
+                      <th scope="col">Localización</th>
+                      <th scope="col">Riesgo</th>
+                      <th scope="col" class="num">Probabilidad</th>
+                      <th scope="col"><span class="visually-hidden">Acciones</span></th>
+                    </tr>
+                  </thead>
+                  <tbody></tbody>
+                </table>
+              </div>
+              <div id="history-empty" class="state state-empty" hidden>
+                <span class="state-icon"><i data-icon="inbox"></i></span>
+                <h3 id="history-empty-title">Sin análisis</h3>
+                <p id="history-empty-text">Todavía no hay análisis.</p>
+                <a class="btn btn-primary" href="#/analisis">Nuevo análisis <i data-icon="arrow-right" class="arrow"></i></a>
+              </div>
+            </section>
+          </div>
         </div>
-        <div id="trend" hidden></div>
-        <div class="table-wrap">
-          <table id="history-table">
-            <caption class="visually-hidden">Análisis anteriores, del más reciente al más antiguo</caption>
-            <thead>
-              <tr>
-                <th scope="col">Fecha</th>
-                <th scope="col">Paciente</th>
-                <th scope="col">Localización</th>
-                <th scope="col">Riesgo</th>
-                <th scope="col" class="num">Probabilidad</th>
-                <th scope="col"><span class="visually-hidden">Acciones</span></th>
-              </tr>
-            </thead>
-            <tbody></tbody>
-          </table>
-        </div>
-        <p id="history-empty" class="empty" hidden>Todavía no hay análisis.</p>
       </section>
 
-      <!-- Modelo -->
-      <section class="card model" aria-labelledby="model-title">
-        <h2 id="model-title" class="card-title">Sobre el modelo</h2>
-        <div id="model-body"><p class="empty">Cargando información del modelo…</p></div>
+      <!-- ================= MODELO ================= -->
+      <section id="view-modelo" class="view" data-view="modelo" aria-labelledby="model-view-title" hidden>
+        <header class="view-head">
+          <div class="container">
+            <p class="eyebrow">Sección 3 · Transparencia</p>
+            <h1 id="model-view-title" tabindex="-1">Sobre el modelo</h1>
+            <p class="lead">Qué modelo está en uso, con qué datos se validó, cómo rinde y dónde están sus límites.</p>
+          </div>
+        </header>
+        <div class="view-body">
+          <div class="container">
+            <section class="card model" aria-labelledby="model-title" aria-live="polite">
+              <h2 id="model-title" class="card-title"><i data-icon="cpu"></i>Ficha del modelo</h2>
+              <div id="model-body" aria-busy="true">
+                <div aria-hidden="true">
+                  <div class="sk-grid" style="margin-bottom:var(--space-8)"><span class="skeleton sk-block"></span><span class="skeleton sk-block"></span><span class="skeleton sk-block"></span><span class="skeleton sk-block"></span></div>
+                  <div style="display:grid;gap:var(--space-3)"><span class="skeleton sk-line w-50"></span><span class="skeleton sk-line w-90"></span><span class="skeleton sk-line w-70"></span><span class="skeleton sk-line w-90"></span><span class="skeleton sk-line w-30"></span></div>
+                </div>
+                <p class="visually-hidden">Cargando información del modelo…</p>
+              </div>
+            </section>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= PERFILES ================= -->
+      <section id="view-perfil" class="view" data-view="perfil" aria-labelledby="profile-view-title" hidden>
+        <header class="view-head">
+          <div class="container">
+            <p class="eyebrow">Sección 4 · Usuarios</p>
+            <h1 id="profile-view-title" tabindex="-1">Perfiles</h1>
+            <p class="lead">Perfiles profesionales de este dispositivo: personalizan el saludo, la localización habitual, el tema y la cabecera del informe impreso.</p>
+          </div>
+        </header>
+        <div class="view-body">
+          <div class="container" id="profile-root"></div>
+        </div>
       </section>
     </main>
 
-    <footer class="footer">
-      <p>Acralis AI · Datos de entrenamiento: DERM12345 (CC BY 4.0, Yilmaz et al., <cite>Scientific Data</cite> 2024).</p>
+    <!-- ============ Pie ============ -->
+    <footer class="site-footer">
+      <div class="container footer-grid">
+        <div class="footer-about">
+          <a class="brand" href="#/inicio" aria-label="AcralisisPodoScan, ir al inicio">
+            <svg class="brand-mark" viewBox="0 0 40 40" aria-hidden="true">
+              <rect class="bm-bg" width="40" height="40" rx="10" />
+              <path class="bm-scan" d="M9 15v-4a2 2 0 0 1 2-2h4M25 9h4a2 2 0 0 1 2 2v4M31 25v4a2 2 0 0 1-2 2h-4M15 31h-4a2 2 0 0 1-2-2v-4" fill="none" stroke-width="2.6" stroke-linecap="round" />
+              <ellipse class="bm-foot" cx="20" cy="22" rx="4.6" ry="7.2" />
+            </svg>
+            <span class="brand-text"><span class="brand-name">Acralisis<span>PodoScan</span></span><span class="brand-tag">Triaje de lesiones acrales</span></span>
+          </a>
+          <p>Apoyo al triaje del melanoma acral lentiginoso para profesionales de la podología.</p>
+          <div class="social">
+            <a href="https://github.com/Mangelits/AcralisisPodoScan" rel="noopener" target="_blank" aria-label="Repositorio en GitHub (se abre en otra pestaña)"><i data-icon="github"></i></a>
+            <a href="#/modelo" aria-label="Documentación del modelo"><i data-icon="book-open"></i></a>
+          </div>
+        </div>
+        <nav class="footer-col" aria-labelledby="f-nav">
+          <h2 id="f-nav">Secciones</h2>
+          <ul>
+            <li><a href="#/inicio">Inicio</a></li>
+            <li><a href="#/analisis">Nuevo análisis</a></li>
+            <li><a href="#/historial">Historial</a></li>
+            <li><a href="#/modelo">Sobre el modelo</a></li>
+            <li><a href="#/perfil">Perfiles</a></li>
+          </ul>
+        </nav>
+        <div class="footer-col">
+          <h2>Recursos</h2>
+          <ul>
+            <li><a href="#/analisis">Guía de captura</a></li>
+            <li><a href="#/modelo">Métricas y limitaciones</a></li>
+            <li><a href="https://github.com/Mangelits/AcralisisPodoScan" rel="noopener" target="_blank">Código fuente <span class="visually-hidden">(se abre en otra pestaña)</span></a></li>
+          </ul>
+        </div>
+        <div class="footer-col">
+          <h2>Uso clínico</h2>
+          <p>Resultados orientativos. Ante cualquier duda, deriva a dermatología.</p>
+        </div>
+      </div>
+      <div class="container">
+        <p class="footer-disclaimer"><i data-icon="shield-alert"></i><span><strong>Herramienta de apoyo a la decisión clínica.</strong> No sustituye el diagnóstico profesional ni la valoración dermatoscópica presencial.</span></p>
+      </div>
+      <div class="footer-bottom">
+        <div class="container">
+          <p>© AcralisisPodoScan</p>
+          <p>Datos de entrenamiento: DERM12345 (CC BY 4.0, Yilmaz et al., <cite>Scientific Data</cite> 2024).</p>
+        </div>
+      </div>
     </footer>
+
+    <div class="toasts" id="toasts" role="status" aria-live="polite"></div>
 
     <script type="module" src="/src/main.js"></script>
   </body>

@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "ms3-frontend",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["--prefix", "ms3-frontend", "run", "dev"],
+      "port": 5174
+    }
+  ]
+}

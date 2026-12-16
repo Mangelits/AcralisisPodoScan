@@ -6,6 +6,16 @@ orquestador: mismo origen, sin CORS.
 
 ## Funcionalidad
 
+Interfaz de **AcralisisPodoScan** organizada en secciones con rutas por hash (`#/inicio`,
+`#/analisis`, `#/historial`, `#/modelo`, `#/perfil`). Sistema de diseño en `src/styles.css`
+(tokens de color, tipografía, espaciado, radios, sombras y movimiento), iconos de línea en
+`src/icons.js`, navegación, avisos y animaciones en `src/ui.js`.
+
+- **Perfiles profesionales locales** (`src/profiles.js`): nombre, rol, centro, nº de colegiado,
+  localización habitual y tema. Se guardan solo en `localStorage`; no son cuentas, no controlan el
+  acceso y no se envían al servidor. Se usan para el saludo, el formulario y la cabecera del informe.
+- **Estados diferenciados:** skeletons de carga, vacío (borde discontinuo) y error (borde rojo + icono + reintentar).
+
 - **Nuevo análisis:** código de paciente seudonimizado, localización, subida por clic o arrastre
   con vista previa y guía de captura.
 - **Resultado:** nivel de riesgo con icono + texto + color (nunca solo color), probabilidad
