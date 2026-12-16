@@ -1,0 +1,273 @@
+{
+  "fecha": "2026-12-16T01:58:01+00:00",
+  "modelo": "5.0.0+202612160153",
+  "umbrales": {
+    "derivacion": 0.08455137899747878,
+    "alto": 0.08455137899747878
+  },
+  "protocolo": "docs/validacion_externa.md",
+  "datos": {
+    "imagenes": 1151,
+    "melanomas": 451,
+    "benignos": 700,
+    "pacientes_con_id": 49,
+    "fuentes": {
+      "Hospital Clínic de Barcelona": 559,
+      "MILK study team": 437,
+      "Anonymous": 119,
+      "Memorial Sloan Kettering Cancer Center": 15,
+      "Sydney Melanoma Diagnostic Center at Royal Prince Alfred Hospital, Pascale Guitera": 12,
+      "Department of Dermatology, Hospital Clínic de Barcelona": 5,
+      "Department of Dermatology, Medical University of Vienna": 4
+    }
+  },
+  "global": {
+    "n": 1151,
+    "melanomas": 451,
+    "auc": 0.91582831802344,
+    "sensibilidad": 0.8536585365853658,
+    "especificidad": 0.7942857142857143,
+    "vpp": 0.7277882797731569,
+    "vpn": 0.8938906752411575,
+    "tp": 385,
+    "fn": 66,
+    "fp": 144,
+    "tn": 556
+  },
+  "global_umbral_alto": {
+    "n": 1151,
+    "melanomas": 451,
+    "auc": 0.91582831802344,
+    "sensibilidad": 0.8536585365853658,
+    "especificidad": 0.7942857142857143,
+    "vpp": 0.7277882797731569,
+    "vpn": 0.8938906752411575,
+    "tp": 385,
+    "fn": 66,
+    "fp": 144,
+    "tn": 556
+  },
+  "ic95": {
+    "auc": [
+      0.8831796596777312,
+      0.9433980964230674
+    ],
+    "sensibilidad": [
+      0.7923391202525201,
+      0.9
+    ],
+    "especificidad": [
+      0.7396686185929002,
+      0.8460553980984543
+    ]
+  },
+  "ic95_agrupado_por": "paciente/lesión/imagen (según disponibilidad)",
+  "brier": 0.11900877197779307,
+  "riesgo_vs_clase": {
+    "benigno": {
+      "bajo": 556,
+      "medio": 0,
+      "alto": 144
+    },
+    "melanoma": {
+      "bajo": 66,
+      "medio": 0,
+      "alto": 385
+    }
+  },
+  "lesiones_melanoma_detectadas": "70/96",
+  "por_localizacion": {
+    "acral NOS": {
+      "n": 528,
+      "melanomas": 83,
+      "auc": 0.8831189928252335,
+      "sensibilidad": 0.6506024096385542,
+      "especificidad": 0.8426966292134831,
+      "vpp": 0.43548387096774194,
+      "vpn": 0.9282178217821783,
+      "tp": 54,
+      "fn": 29,
+      "fp": 70,
+      "tn": 375
+    },
+    "acral palms or soles": {
+      "n": 623,
+      "melanomas": 368,
+      "auc": 0.8983908780903666,
+      "sensibilidad": 0.8994565217391305,
+      "especificidad": 0.7098039215686275,
+      "vpp": 0.817283950617284,
+      "vpn": 0.8302752293577982,
+      "tp": 331,
+      "fn": 37,
+      "fp": 74,
+      "tn": 181
+    }
+  },
+  "por_fuente": {
+    "Anonymous": {
+      "n": 119,
+      "melanomas": 58,
+      "auc": 0.8713962690785755,
+      "sensibilidad": 0.7241379310344828,
+      "especificidad": 0.7213114754098361,
+      "vpp": 0.711864406779661,
+      "vpn": 0.7333333333333333,
+      "tp": 42,
+      "fn": 16,
+      "fp": 17,
+      "tn": 44
+    },
+    "Department of Dermatology, Hospital Clínic de Barcelona": {
+      "n": 5,
+      "melanomas": 5,
+      "auc": null,
+      "sensibilidad": 0.4,
+      "especificidad": null,
+      "vpp": 1.0,
+      "vpn": 0.0,
+      "tp": 2,
+      "fn": 3,
+      "fp": 0,
+      "tn": 0
+    },
+    "Hospital Clínic de Barcelona": {
+      "n": 559,
+      "melanomas": 348,
+      "auc": 0.8902598463801275,
+      "sensibilidad": 0.9022988505747126,
+      "especificidad": 0.6729857819905213,
+      "vpp": 0.8198433420365535,
+      "vpn": 0.8068181818181818,
+      "tp": 314,
+      "fn": 34,
+      "fp": 69,
+      "tn": 142
+    },
+    "MILK study team": {
+      "n": 437,
+      "melanomas": 38,
+      "auc": 0.8892626302598602,
+      "sensibilidad": 0.6842105263157895,
+      "especificidad": 0.8646616541353384,
+      "vpp": 0.325,
+      "vpn": 0.9663865546218487,
+      "tp": 26,
+      "fn": 12,
+      "fp": 54,
+      "tn": 345
+    },
+    "Memorial Sloan Kettering Cancer Center": {
+      "n": 15,
+      "melanomas": 0,
+      "auc": null,
+      "sensibilidad": null,
+      "especificidad": 0.9333333333333333,
+      "vpp": 0.0,
+      "vpn": 1.0,
+      "tp": 0,
+      "fn": 0,
+      "fp": 1,
+      "tn": 14
+    },
+    "Sydney Melanoma Diagnostic Center at Royal Prince Alfred Hospital, Pascale Guitera": {
+      "n": 12,
+      "melanomas": 2,
+      "auc": 0.55,
+      "sensibilidad": 0.5,
+      "especificidad": 0.7,
+      "vpp": 0.25,
+      "vpn": 0.875,
+      "tp": 1,
+      "fn": 1,
+      "fp": 3,
+      "tn": 7
+    }
+  },
+  "por_diagnostico": {
+    "Lentigo NOS": {
+      "n": 8,
+      "melanomas": 0,
+      "auc": null,
+      "sensibilidad": null,
+      "especificidad": 0.625,
+      "vpp": 0.0,
+      "vpn": 1.0,
+      "tp": 0,
+      "fn": 0,
+      "fp": 3,
+      "tn": 5
+    },
+    "Melanoma Invasive": {
+      "n": 7,
+      "melanomas": 7,
+      "auc": null,
+      "sensibilidad": 0.2857142857142857,
+      "especificidad": null,
+      "vpp": 1.0,
+      "vpn": 0.0,
+      "tp": 2,
+      "fn": 5,
+      "fp": 0,
+      "tn": 0
+    },
+    "Melanoma in situ": {
+      "n": 39,
+      "melanomas": 39,
+      "auc": null,
+      "sensibilidad": 0.8461538461538461,
+      "especificidad": null,
+      "vpp": 1.0,
+      "vpn": 0.0,
+      "tp": 33,
+      "fn": 6,
+      "fp": 0,
+      "tn": 0
+    },
+    "Melanoma metastasis": {
+      "n": 21,
+      "melanomas": 21,
+      "auc": null,
+      "sensibilidad": 0.7142857142857143,
+      "especificidad": null,
+      "vpp": 1.0,
+      "vpn": 0.0,
+      "tp": 15,
+      "fn": 6,
+      "fp": 0,
+      "tn": 0
+    },
+    "Melanoma, NOS": {
+      "n": 384,
+      "melanomas": 384,
+      "auc": null,
+      "sensibilidad": 0.8723958333333334,
+      "especificidad": null,
+      "vpp": 1.0,
+      "vpn": 0.0,
+      "tp": 335,
+      "fn": 49,
+      "fp": 0,
+      "tn": 0
+    },
+    "Nevus": {
+      "n": 692,
+      "melanomas": 0,
+      "auc": null,
+      "sensibilidad": null,
+      "especificidad": 0.796242774566474,
+      "vpp": 0.0,
+      "vpn": 1.0,
+      "tp": 0,
+      "fn": 0,
+      "fp": 141,
+      "tn": 551
+    }
+  },
+  "cam_melanomas": {
+    "n": 450,
+    "pointing_game": 0.9111111111111111,
+    "fraccion_evidencia_en_lesion": 0.8664932646507385,
+    "fraccion_area_lesion": 0.7048072562358277
+  }
+}
