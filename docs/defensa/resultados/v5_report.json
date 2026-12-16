@@ -1,0 +1,1167 @@
+{
+  "model_card": {
+    "name": "acralis-acral-melanoma-triage",
+    "version": "5.0.0+202612160153",
+    "created_utc": "2026-12-16T01:53:04+00:00",
+    "git_commit": "3660ec6",
+    "task": "triaje binario: benigno (nevus acral) vs sospechoso de melanoma (ALM/ANM)",
+    "intended_use": "Apoyo a la decisión de derivación en podología. NO diagnostica.",
+    "candidate": "v5_preentreno_isic_b0_224",
+    "config": {
+      "arch": "efficientnet_b0",
+      "img_size": 224,
+      "dropout": 0.2,
+      "label_smoothing": 0.0,
+      "mixup": 0.0
+    },
+    "ensemble": {
+      "n_models": 5,
+      "source": "5 modelos de la repetición 0 de la CV acral (896 img), inicializados con el preentreno ISIC",
+      "tta": "4 volteos (identidad, H, V, HV), media de logits"
+    },
+    "pretraining": {
+      "images": 25048,
+      "melanomas": 8359,
+      "epochs": 10,
+      "val_auc_piel_general": 0.9468629124832983,
+      "funnel": [
+        {
+          "paso": "ISIC dermatoscópico melanocítico (melanoma + nevus)",
+          "imágenes": 58245
+        },
+        {
+          "paso": "sin isic_id duplicados",
+          "imágenes": 58245
+        },
+        {
+          "paso": "fuera DERM12345 (12.345 imágenes)",
+          "imágenes": 47802
+        },
+        {
+          "paso": "fuera todo lo acral (reservado como externo)",
+          "imágenes": 46641
+        },
+        {
+          "paso": "fuera imágenes del conjunto externo",
+          "imágenes": 46641
+        },
+        {
+          "paso": "fuera pacientes del externo y de DERM12345 acral",
+          "imágenes": 46577
+        },
+        {
+          "paso": "diagnóstico coherente (melanoma / nevus)",
+          "imágenes": 45933
+        },
+        {
+          "paso": "resolución mínima 300 px",
+          "imágenes": 45933
+        },
+        {
+          "paso": "muestreo: 9218 melanomas + 18436 nevus (≤ 2:1)",
+          "imágenes": 27654
+        },
+        {
+          "paso": "descargadas y recortadas (0 fallidas)",
+          "imágenes": 27654
+        },
+        {
+          "paso": "fuera casi-duplicados de DERM acral / externo (1056)",
+          "imágenes": 26598
+        },
+        {
+          "paso": "fuera casi-duplicados internos (1550)",
+          "imágenes": 25048
+        }
+      ],
+      "protocol": "docs/modelo_v5.md"
+    },
+    "input": {
+      "name": "image",
+      "shape": [
+        "batch",
+        3,
+        224,
+        224
+      ],
+      "dtype": "float32",
+      "img_size": 224,
+      "cache_size": 384,
+      "crop_margin": 1.5,
+      "mean": [
+        0.485,
+        0.456,
+        0.406
+      ],
+      "std": [
+        0.229,
+        0.224,
+        0.225
+      ],
+      "preprocessing": "ms2-procesamiento/app/preprocessing.py::prepare_input"
+    },
+    "output": {
+      "name": "logit",
+      "shape": [
+        "batch",
+        1
+      ]
+    },
+    "calibration": {
+      "method": "platt",
+      "a": 0.557632712906736,
+      "b": -0.4839798358915889,
+      "formula": "p = 1 / (1 + exp(-(a·logit + b)))"
+    },
+    "thresholds": {
+      "referral": 0.08455137899747878,
+      "high": 0.08455137899747878,
+      "referral_rule": "sensibilidad ≥ 0.95 en OOF",
+      "high_rule": "especificidad ≥ 0.95 en OOF"
+    },
+    "risk_levels": {
+      "bajo": "p < referral",
+      "medio": "referral ≤ p < high",
+      "alto": "p ≥ high"
+    },
+    "classes": [
+      "benigno",
+      "sospechoso_melanoma"
+    ],
+    "metrics": {
+      "principal_cv_896": {
+        "auc": {
+          "media": 0.9851183565531475,
+          "std": 0.0016772834725192122
+        },
+        "sensibilidad": {
+          "media": 0.9019607843137255,
+          "std": 0.047272797848004706
+        },
+        "especificidad": {
+          "media": 0.962719298245614,
+          "std": 0.012981270690305892
+        },
+        "vpp": {
+          "media": 0.8133347478420264,
+          "std": 0.06161138173062467
+        },
+        "vpn": {
+          "media": 0.9820786008738484,
+          "std": 0.0086784917028707
+        },
+        "pacientes_detectados": {
+          "media": 23.0,
+          "de": 24
+        }
+      },
+      "comparacion_v4_cv": {
+        "auc_v4": 0.9800894390724854,
+        "auc_v5": 0.9781756976402532,
+        "diff_media": -0.0019137414322321225,
+        "diff_se": 0.004792131730764405,
+        "sens_v4": 0.926470588235294,
+        "sens_v5": 0.9019607843137255
+      },
+      "brier_calibrado_cruzado": 0.03421051308286875
+    },
+    "data": {
+      "dataset": "DERM12345 (subconjunto acral) + preentreno ISIC Archive (no acral)",
+      "license": "CC BY 4.0 (DERM12345); ISIC por imagen",
+      "images": 896,
+      "patients": 351,
+      "melanoma_patients": 24
+    },
+    "limitations": [
+      "Solo 24 pacientes con melanoma acral en el ajuste fino.",
+      "Imágenes dermatoscópicas: fotos de móvil sin dermatoscopio fuera de distribución.",
+      "No cubre hematoma/traumatismo ni lesiones subungueales."
+    ],
+    "protocol": "docs/modelo_v5.md"
+  },
+  "decision": {
+    "1_externa_mejora_significativa": false,
+    "2_cv_interna_no_empeora_mas_de_1SE": true,
+    "3_sensibilidad_no_baja_mas_de_2pt": false,
+    "adoptar_v5": false,
+    "interna": {
+      "auc_v4": 0.9800894390724854,
+      "auc_v5": 0.9781756976402532,
+      "diff_media": -0.0019137414322321225,
+      "diff_se": 0.004792131730764405,
+      "sens_v4": 0.926470588235294,
+      "sens_v5": 0.9019607843137255
+    },
+    "externa": {
+      "auc_v4": 0.9025593918276845,
+      "auc_v5": 0.91582831802344,
+      "diff": 0.01326892619575537,
+      "diff_ic95": [
+        -0.0008012166915626418,
+        0.029008374790923983
+      ],
+      "sens_v4": 0.8514412416851441,
+      "sens_v5": 0.8536585365853658,
+      "esp_v4": 0.7671428571428571,
+      "esp_v5": 0.7942857142857143
+    }
+  },
+  "funnel": [
+    {
+      "paso": "ISIC dermatoscópico melanocítico (melanoma + nevus)",
+      "imágenes": 58245
+    },
+    {
+      "paso": "sin isic_id duplicados",
+      "imágenes": 58245
+    },
+    {
+      "paso": "fuera DERM12345 (12.345 imágenes)",
+      "imágenes": 47802
+    },
+    {
+      "paso": "fuera todo lo acral (reservado como externo)",
+      "imágenes": 46641
+    },
+    {
+      "paso": "fuera imágenes del conjunto externo",
+      "imágenes": 46641
+    },
+    {
+      "paso": "fuera pacientes del externo y de DERM12345 acral",
+      "imágenes": 46577
+    },
+    {
+      "paso": "diagnóstico coherente (melanoma / nevus)",
+      "imágenes": 45933
+    },
+    {
+      "paso": "resolución mínima 300 px",
+      "imágenes": 45933
+    },
+    {
+      "paso": "muestreo: 9218 melanomas + 18436 nevus (≤ 2:1)",
+      "imágenes": 27654
+    },
+    {
+      "paso": "descargadas y recortadas (0 fallidas)",
+      "imágenes": 27654
+    },
+    {
+      "paso": "fuera casi-duplicados de DERM acral / externo (1056)",
+      "imágenes": 26598
+    },
+    {
+      "paso": "fuera casi-duplicados internos (1550)",
+      "imágenes": 25048
+    }
+  ],
+  "preentreno_history": [
+    {
+      "epoch": 1,
+      "train_loss": 0.6263844221830368,
+      "val_loss": 0.3467209902150023,
+      "val_auc": 0.9176691440124338
+    },
+    {
+      "epoch": 2,
+      "train_loss": 0.4522329945625229,
+      "val_loss": 0.3251804281369522,
+      "val_auc": 0.9407050240751405
+    },
+    {
+      "epoch": 3,
+      "train_loss": 0.4104341342621906,
+      "val_loss": 0.303762651436673,
+      "val_auc": 0.9413480734286181
+    },
+    {
+      "epoch": 4,
+      "train_loss": 0.37398860578171234,
+      "val_loss": 0.30907256573061553,
+      "val_auc": 0.936801916152638
+    },
+    {
+      "epoch": 5,
+      "train_loss": 0.341260285159065,
+      "val_loss": 0.29181664815556463,
+      "val_auc": 0.9460816934081092
+    },
+    {
+      "epoch": 6,
+      "train_loss": 0.3117330424191261,
+      "val_loss": 0.2974662965012847,
+      "val_auc": 0.9440121350358831
+    },
+    {
+      "epoch": 7,
+      "train_loss": 0.2750037553169849,
+      "val_loss": 0.3011464172957275,
+      "val_auc": 0.9456219990096593
+    },
+    {
+      "epoch": 8,
+      "train_loss": 0.24635571057230912,
+      "val_loss": 0.30328285746751804,
+      "val_auc": 0.9465118867038156
+    },
+    {
+      "epoch": 9,
+      "train_loss": 0.22484744740226728,
+      "val_loss": 0.3107716026735377,
+      "val_auc": 0.9462829730837914
+    },
+    {
+      "epoch": 10,
+      "train_loss": 0.2151593204841695,
+      "val_loss": 0.31669573760539393,
+      "val_auc": 0.9468629124832983
+    }
+  ],
+  "cv_por_repeticion": [
+    {
+      "modelo": "v4",
+      "rep": 0,
+      "n": 896,
+      "melanomas": 136,
+      "auc": 0.9844765866873064,
+      "sensibilidad": 0.9191176470588235,
+      "especificidad": 0.9421052631578948,
+      "vpp": 0.7396449704142012,
+      "vpn": 0.984869325997249,
+      "tp": 125,
+      "fn": 11,
+      "fp": 44,
+      "tn": 716,
+      "pacientes_detectados": 23,
+      "sens_ALM": 0.8333333333333334,
+      "sens_ANM": 0.9868421052631579,
+      "auc_estandar": 0.9712890541522418
+    },
+    {
+      "modelo": "v5",
+      "rep": 0,
+      "n": 896,
+      "melanomas": 136,
+      "auc": 0.9831849845201239,
+      "sensibilidad": 0.8676470588235294,
+      "especificidad": 0.9565789473684211,
+      "vpp": 0.7814569536423841,
+      "vpn": 0.9758389261744966,
+      "tp": 118,
+      "fn": 18,
+      "fp": 33,
+      "tn": 727,
+      "pacientes_detectados": 23,
+      "sens_ALM": 0.8166666666666667,
+      "sens_ANM": 0.9078947368421053,
+      "auc_estandar": 0.9699320425695601
+    },
+    {
+      "modelo": "v4",
+      "rep": 1,
+      "n": 896,
+      "melanomas": 136,
+      "auc": 0.9799196981424149,
+      "sensibilidad": 0.9485294117647058,
+      "especificidad": 0.9578947368421052,
+      "vpp": 0.8012422360248447,
+      "vpn": 0.9904761904761905,
+      "tp": 129,
+      "fn": 7,
+      "fp": 32,
+      "tn": 728,
+      "pacientes_detectados": 23,
+      "sens_ALM": 0.8833333333333333,
+      "sens_ANM": 1.0,
+      "auc_estandar": 0.9637667222293458
+    },
+    {
+      "modelo": "v5",
+      "rep": 1,
+      "n": 896,
+      "melanomas": 136,
+      "auc": 0.9859858746130031,
+      "sensibilidad": 0.9558823529411765,
+      "especificidad": 0.9776315789473684,
+      "vpp": 0.8843537414965986,
+      "vpn": 0.9919893190921228,
+      "tp": 130,
+      "fn": 6,
+      "fp": 17,
+      "tn": 743,
+      "pacientes_detectados": 23,
+      "sens_ALM": 0.9333333333333333,
+      "sens_ANM": 0.9736842105263158,
+      "auc_estandar": 0.974302260973629
+    },
+    {
+      "modelo": "v4",
+      "rep": 2,
+      "n": 896,
+      "melanomas": 136,
+      "auc": 0.9887190402476781,
+      "sensibilidad": 0.9117647058823529,
+      "especificidad": 0.9486842105263158,
+      "vpp": 0.7607361963190185,
+      "vpn": 0.9836289222373806,
+      "tp": 124,
+      "fn": 12,
+      "fp": 39,
+      "tn": 721,
+      "pacientes_detectados": 23,
+      "sens_ALM": 0.8,
+      "sens_ANM": 1.0,
+      "auc_estandar": 0.9838654528358336
+    },
+    {
+      "modelo": "v5",
+      "rep": 2,
+      "n": 896,
+      "melanomas": 136,
+      "auc": 0.9861842105263159,
+      "sensibilidad": 0.8823529411764706,
+      "especificidad": 0.9539473684210527,
+      "vpp": 0.7741935483870968,
+      "vpn": 0.9784075573549258,
+      "tp": 120,
+      "fn": 16,
+      "fp": 35,
+      "tn": 725,
+      "pacientes_detectados": 23,
+      "sens_ALM": 0.7333333333333333,
+      "sens_ANM": 1.0,
+      "auc_estandar": 0.97751848527589
+    }
+  ],
+  "cv_auc_por_fold": [
+    {
+      "rep": 0,
+      "fold": 0,
+      "v4": 0.9989316239316239,
+      "v5": 0.9978632478632479
+    },
+    {
+      "rep": 0,
+      "fold": 1,
+      "v4": 1.0,
+      "v5": 1.0
+    },
+    {
+      "rep": 0,
+      "fold": 2,
+      "v4": 0.9892607392607393,
+      "v5": 0.9947552447552447
+    },
+    {
+      "rep": 0,
+      "fold": 3,
+      "v4": 0.8689655172413794,
+      "v5": 0.8025862068965517
+    },
+    {
+      "rep": 0,
+      "fold": 4,
+      "v4": 0.9990366088631986,
+      "v5": 0.9984585741811175
+    },
+    {
+      "rep": 1,
+      "fold": 0,
+      "v4": 0.9891721182043762,
+      "v5": 0.9936837356192195
+    },
+    {
+      "rep": 1,
+      "fold": 1,
+      "v4": 1.0,
+      "v5": 1.0
+    },
+    {
+      "rep": 1,
+      "fold": 2,
+      "v4": 0.9973172367538564,
+      "v5": 0.9989939637826962
+    },
+    {
+      "rep": 1,
+      "fold": 3,
+      "v4": 0.9924636174636176,
+      "v5": 0.9932432432432433
+    },
+    {
+      "rep": 1,
+      "fold": 4,
+      "v4": 0.9108495670995671,
+      "v5": 0.9295183982683982
+    },
+    {
+      "rep": 2,
+      "fold": 0,
+      "v4": 1.0,
+      "v5": 0.9998290598290598
+    },
+    {
+      "rep": 2,
+      "fold": 1,
+      "v4": 0.9589435774309724,
+      "v5": 0.9671068427370948
+    },
+    {
+      "rep": 2,
+      "fold": 2,
+      "v4": 0.9979310344827587,
+      "v5": 0.9974712643678161
+    },
+    {
+      "rep": 2,
+      "fold": 3,
+      "v4": 1.0,
+      "v5": 1.0
+    },
+    {
+      "rep": 2,
+      "fold": 4,
+      "v4": 0.9984699453551912,
+      "v5": 0.9991256830601092
+    }
+  ],
+  "brecha": [
+    {
+      "rep": 0,
+      "fold": 0,
+      "val_auc": 0.9989316239316239,
+      "val_loss": 0.0506210713417462
+    },
+    {
+      "rep": 0,
+      "fold": 1,
+      "val_auc": 1.0,
+      "val_loss": 0.008465442675702418
+    },
+    {
+      "rep": 0,
+      "fold": 2,
+      "val_auc": 0.9902597402597402,
+      "val_loss": 0.19299012779235053
+    },
+    {
+      "rep": 0,
+      "fold": 3,
+      "val_auc": 0.7827586206896552,
+      "val_loss": 0.34865106497681103
+    },
+    {
+      "rep": 0,
+      "fold": 4,
+      "val_auc": 0.9990366088631984,
+      "val_loss": 0.05028429669606573
+    },
+    {
+      "rep": 1,
+      "fold": 0,
+      "val_auc": 0.994360478231446,
+      "val_loss": 0.12307638633000641
+    },
+    {
+      "rep": 1,
+      "fold": 1,
+      "val_auc": 1.0,
+      "val_loss": 0.015152776929168063
+    },
+    {
+      "rep": 1,
+      "fold": 2,
+      "val_auc": 0.999832327297116,
+      "val_loss": 0.025449209565181978
+    },
+    {
+      "rep": 1,
+      "fold": 3,
+      "val_auc": 0.9893451143451143,
+      "val_loss": 0.12351183436136592
+    },
+    {
+      "rep": 1,
+      "fold": 4,
+      "val_auc": 0.9238365800865801,
+      "val_loss": 0.18508274517642015
+    },
+    {
+      "rep": 2,
+      "fold": 0,
+      "val_auc": 1.0,
+      "val_loss": 0.019497319134274025
+    },
+    {
+      "rep": 2,
+      "fold": 1,
+      "val_auc": 0.9501800720288116,
+      "val_loss": 0.2900830718978044
+    },
+    {
+      "rep": 2,
+      "fold": 2,
+      "val_auc": 0.9983908045977011,
+      "val_loss": 0.06751900966170936
+    },
+    {
+      "rep": 2,
+      "fold": 3,
+      "val_auc": 1.0,
+      "val_loss": 0.08776077552220515
+    },
+    {
+      "rep": 2,
+      "fold": 4,
+      "val_auc": 0.9984699453551912,
+      "val_loss": 0.16322989328345264
+    }
+  ],
+  "externa_v5": {
+    "fecha": "2026-12-16T01:58:01+00:00",
+    "modelo": "5.0.0+202612160153",
+    "umbrales": {
+      "derivacion": 0.08455137899747878,
+      "alto": 0.08455137899747878
+    },
+    "protocolo": "docs/validacion_externa.md",
+    "datos": {
+      "imagenes": 1151,
+      "melanomas": 451,
+      "benignos": 700,
+      "pacientes_con_id": 49,
+      "fuentes": {
+        "Hospital Clínic de Barcelona": 559,
+        "MILK study team": 437,
+        "Anonymous": 119,
+        "Memorial Sloan Kettering Cancer Center": 15,
+        "Sydney Melanoma Diagnostic Center at Royal Prince Alfred Hospital, Pascale Guitera": 12,
+        "Department of Dermatology, Hospital Clínic de Barcelona": 5,
+        "Department of Dermatology, Medical University of Vienna": 4
+      }
+    },
+    "global": {
+      "n": 1151,
+      "melanomas": 451,
+      "auc": 0.91582831802344,
+      "sensibilidad": 0.8536585365853658,
+      "especificidad": 0.7942857142857143,
+      "vpp": 0.7277882797731569,
+      "vpn": 0.8938906752411575,
+      "tp": 385,
+      "fn": 66,
+      "fp": 144,
+      "tn": 556
+    },
+    "global_umbral_alto": {
+      "n": 1151,
+      "melanomas": 451,
+      "auc": 0.91582831802344,
+      "sensibilidad": 0.8536585365853658,
+      "especificidad": 0.7942857142857143,
+      "vpp": 0.7277882797731569,
+      "vpn": 0.8938906752411575,
+      "tp": 385,
+      "fn": 66,
+      "fp": 144,
+      "tn": 556
+    },
+    "ic95": {
+      "auc": [
+        0.8831796596777312,
+        0.9433980964230674
+      ],
+      "sensibilidad": [
+        0.7923391202525201,
+        0.9
+      ],
+      "especificidad": [
+        0.7396686185929002,
+        0.8460553980984543
+      ]
+    },
+    "ic95_agrupado_por": "paciente/lesión/imagen (según disponibilidad)",
+    "brier": 0.11900877197779307,
+    "riesgo_vs_clase": {
+      "benigno": {
+        "bajo": 556,
+        "medio": 0,
+        "alto": 144
+      },
+      "melanoma": {
+        "bajo": 66,
+        "medio": 0,
+        "alto": 385
+      }
+    },
+    "lesiones_melanoma_detectadas": "70/96",
+    "por_localizacion": {
+      "acral NOS": {
+        "n": 528,
+        "melanomas": 83,
+        "auc": 0.8831189928252335,
+        "sensibilidad": 0.6506024096385542,
+        "especificidad": 0.8426966292134831,
+        "vpp": 0.43548387096774194,
+        "vpn": 0.9282178217821783,
+        "tp": 54,
+        "fn": 29,
+        "fp": 70,
+        "tn": 375
+      },
+      "acral palms or soles": {
+        "n": 623,
+        "melanomas": 368,
+        "auc": 0.8983908780903666,
+        "sensibilidad": 0.8994565217391305,
+        "especificidad": 0.7098039215686275,
+        "vpp": 0.817283950617284,
+        "vpn": 0.8302752293577982,
+        "tp": 331,
+        "fn": 37,
+        "fp": 74,
+        "tn": 181
+      }
+    },
+    "por_fuente": {
+      "Anonymous": {
+        "n": 119,
+        "melanomas": 58,
+        "auc": 0.8713962690785755,
+        "sensibilidad": 0.7241379310344828,
+        "especificidad": 0.7213114754098361,
+        "vpp": 0.711864406779661,
+        "vpn": 0.7333333333333333,
+        "tp": 42,
+        "fn": 16,
+        "fp": 17,
+        "tn": 44
+      },
+      "Department of Dermatology, Hospital Clínic de Barcelona": {
+        "n": 5,
+        "melanomas": 5,
+        "auc": null,
+        "sensibilidad": 0.4,
+        "especificidad": null,
+        "vpp": 1.0,
+        "vpn": 0.0,
+        "tp": 2,
+        "fn": 3,
+        "fp": 0,
+        "tn": 0
+      },
+      "Hospital Clínic de Barcelona": {
+        "n": 559,
+        "melanomas": 348,
+        "auc": 0.8902598463801275,
+        "sensibilidad": 0.9022988505747126,
+        "especificidad": 0.6729857819905213,
+        "vpp": 0.8198433420365535,
+        "vpn": 0.8068181818181818,
+        "tp": 314,
+        "fn": 34,
+        "fp": 69,
+        "tn": 142
+      },
+      "MILK study team": {
+        "n": 437,
+        "melanomas": 38,
+        "auc": 0.8892626302598602,
+        "sensibilidad": 0.6842105263157895,
+        "especificidad": 0.8646616541353384,
+        "vpp": 0.325,
+        "vpn": 0.9663865546218487,
+        "tp": 26,
+        "fn": 12,
+        "fp": 54,
+        "tn": 345
+      },
+      "Memorial Sloan Kettering Cancer Center": {
+        "n": 15,
+        "melanomas": 0,
+        "auc": null,
+        "sensibilidad": null,
+        "especificidad": 0.9333333333333333,
+        "vpp": 0.0,
+        "vpn": 1.0,
+        "tp": 0,
+        "fn": 0,
+        "fp": 1,
+        "tn": 14
+      },
+      "Sydney Melanoma Diagnostic Center at Royal Prince Alfred Hospital, Pascale Guitera": {
+        "n": 12,
+        "melanomas": 2,
+        "auc": 0.55,
+        "sensibilidad": 0.5,
+        "especificidad": 0.7,
+        "vpp": 0.25,
+        "vpn": 0.875,
+        "tp": 1,
+        "fn": 1,
+        "fp": 3,
+        "tn": 7
+      }
+    },
+    "por_diagnostico": {
+      "Lentigo NOS": {
+        "n": 8,
+        "melanomas": 0,
+        "auc": null,
+        "sensibilidad": null,
+        "especificidad": 0.625,
+        "vpp": 0.0,
+        "vpn": 1.0,
+        "tp": 0,
+        "fn": 0,
+        "fp": 3,
+        "tn": 5
+      },
+      "Melanoma Invasive": {
+        "n": 7,
+        "melanomas": 7,
+        "auc": null,
+        "sensibilidad": 0.2857142857142857,
+        "especificidad": null,
+        "vpp": 1.0,
+        "vpn": 0.0,
+        "tp": 2,
+        "fn": 5,
+        "fp": 0,
+        "tn": 0
+      },
+      "Melanoma in situ": {
+        "n": 39,
+        "melanomas": 39,
+        "auc": null,
+        "sensibilidad": 0.8461538461538461,
+        "especificidad": null,
+        "vpp": 1.0,
+        "vpn": 0.0,
+        "tp": 33,
+        "fn": 6,
+        "fp": 0,
+        "tn": 0
+      },
+      "Melanoma metastasis": {
+        "n": 21,
+        "melanomas": 21,
+        "auc": null,
+        "sensibilidad": 0.7142857142857143,
+        "especificidad": null,
+        "vpp": 1.0,
+        "vpn": 0.0,
+        "tp": 15,
+        "fn": 6,
+        "fp": 0,
+        "tn": 0
+      },
+      "Melanoma, NOS": {
+        "n": 384,
+        "melanomas": 384,
+        "auc": null,
+        "sensibilidad": 0.8723958333333334,
+        "especificidad": null,
+        "vpp": 1.0,
+        "vpn": 0.0,
+        "tp": 335,
+        "fn": 49,
+        "fp": 0,
+        "tn": 0
+      },
+      "Nevus": {
+        "n": 692,
+        "melanomas": 0,
+        "auc": null,
+        "sensibilidad": null,
+        "especificidad": 0.796242774566474,
+        "vpp": 0.0,
+        "vpn": 1.0,
+        "tp": 0,
+        "fn": 0,
+        "fp": 141,
+        "tn": 551
+      }
+    },
+    "cam_melanomas": {
+      "n": 450,
+      "pointing_game": 0.9111111111111111,
+      "fraccion_evidencia_en_lesion": 0.8664932646507385,
+      "fraccion_area_lesion": 0.7048072562358277
+    }
+  },
+  "externa_v4": {
+    "fecha": "2026-12-16T02:03:28+00:00",
+    "modelo": "4.0.0+202612152337",
+    "umbrales": {
+      "derivacion": 0.0571615771677733,
+      "alto": 0.1341489744740525
+    },
+    "protocolo": "docs/validacion_externa.md",
+    "datos": {
+      "imagenes": 1151,
+      "melanomas": 451,
+      "benignos": 700,
+      "pacientes_con_id": 49,
+      "fuentes": {
+        "Hospital Clínic de Barcelona": 559,
+        "MILK study team": 437,
+        "Anonymous": 119,
+        "Memorial Sloan Kettering Cancer Center": 15,
+        "Sydney Melanoma Diagnostic Center at Royal Prince Alfred Hospital, Pascale Guitera": 12,
+        "Department of Dermatology, Hospital Clínic de Barcelona": 5,
+        "Department of Dermatology, Medical University of Vienna": 4
+      }
+    },
+    "global": {
+      "n": 1151,
+      "melanomas": 451,
+      "auc": 0.9025593918276845,
+      "sensibilidad": 0.8514412416851441,
+      "especificidad": 0.7671428571428571,
+      "vpp": 0.7020109689213894,
+      "vpn": 0.8890728476821192,
+      "tp": 384,
+      "fn": 67,
+      "fp": 163,
+      "tn": 537
+    },
+    "global_umbral_alto": {
+      "n": 1151,
+      "melanomas": 451,
+      "auc": 0.9025593918276845,
+      "sensibilidad": 0.7738359201773836,
+      "especificidad": 0.86,
+      "vpp": 0.7807606263982103,
+      "vpn": 0.8551136363636364,
+      "tp": 349,
+      "fn": 102,
+      "fp": 98,
+      "tn": 602
+    },
+    "ic95": {
+      "auc": [
+        0.8658183607070055,
+        0.931108210732623
+      ],
+      "sensibilidad": [
+        0.7906976744186046,
+        0.8978608412063342
+      ],
+      "especificidad": [
+        0.7107913669064748,
+        0.8200347212876484
+      ]
+    },
+    "ic95_agrupado_por": "paciente/lesión/imagen (según disponibilidad)",
+    "brier": 0.14053788613715626,
+    "riesgo_vs_clase": {
+      "benigno": {
+        "bajo": 537,
+        "medio": 65,
+        "alto": 98
+      },
+      "melanoma": {
+        "bajo": 67,
+        "medio": 35,
+        "alto": 349
+      }
+    },
+    "lesiones_melanoma_detectadas": "72/96",
+    "por_localizacion": {
+      "acral NOS": {
+        "n": 528,
+        "melanomas": 83,
+        "auc": 0.8648436442398809,
+        "sensibilidad": 0.6626506024096386,
+        "especificidad": 0.8337078651685393,
+        "vpp": 0.4263565891472868,
+        "vpn": 0.9298245614035088,
+        "tp": 55,
+        "fn": 28,
+        "fp": 74,
+        "tn": 371
+      },
+      "acral palms or soles": {
+        "n": 623,
+        "melanomas": 368,
+        "auc": 0.8906436487638534,
+        "sensibilidad": 0.8940217391304348,
+        "especificidad": 0.6509803921568628,
+        "vpp": 0.7870813397129187,
+        "vpn": 0.8097560975609757,
+        "tp": 329,
+        "fn": 39,
+        "fp": 89,
+        "tn": 166
+      }
+    },
+    "por_fuente": {
+      "Anonymous": {
+        "n": 119,
+        "melanomas": 58,
+        "auc": 0.8227812323346524,
+        "sensibilidad": 0.7931034482758621,
+        "especificidad": 0.639344262295082,
+        "vpp": 0.6764705882352942,
+        "vpn": 0.7647058823529411,
+        "tp": 46,
+        "fn": 12,
+        "fp": 22,
+        "tn": 39
+      },
+      "Department of Dermatology, Hospital Clínic de Barcelona": {
+        "n": 5,
+        "melanomas": 5,
+        "auc": null,
+        "sensibilidad": 0.6,
+        "especificidad": null,
+        "vpp": 1.0,
+        "vpn": 0.0,
+        "tp": 3,
+        "fn": 2,
+        "fp": 0,
+        "tn": 0
+      },
+      "Hospital Clínic de Barcelona": {
+        "n": 559,
+        "melanomas": 348,
+        "auc": 0.882156670479926,
+        "sensibilidad": 0.8936781609195402,
+        "especificidad": 0.6208530805687204,
+        "vpp": 0.7953964194373402,
+        "vpn": 0.7797619047619048,
+        "tp": 311,
+        "fn": 37,
+        "fp": 80,
+        "tn": 131
+      },
+      "MILK study team": {
+        "n": 437,
+        "melanomas": 38,
+        "auc": 0.8784461152882206,
+        "sensibilidad": 0.6052631578947368,
+        "especificidad": 0.8571428571428571,
+        "vpp": 0.2875,
+        "vpn": 0.957983193277311,
+        "tp": 23,
+        "fn": 15,
+        "fp": 57,
+        "tn": 342
+      },
+      "Memorial Sloan Kettering Cancer Center": {
+        "n": 15,
+        "melanomas": 0,
+        "auc": null,
+        "sensibilidad": null,
+        "especificidad": 0.8666666666666667,
+        "vpp": 0.0,
+        "vpn": 1.0,
+        "tp": 0,
+        "fn": 0,
+        "fp": 2,
+        "tn": 13
+      },
+      "Sydney Melanoma Diagnostic Center at Royal Prince Alfred Hospital, Pascale Guitera": {
+        "n": 12,
+        "melanomas": 2,
+        "auc": 0.65,
+        "sensibilidad": 0.5,
+        "especificidad": 0.8,
+        "vpp": 0.3333333333333333,
+        "vpn": 0.8888888888888888,
+        "tp": 1,
+        "fn": 1,
+        "fp": 2,
+        "tn": 8
+      }
+    },
+    "por_diagnostico": {
+      "Lentigo NOS": {
+        "n": 8,
+        "melanomas": 0,
+        "auc": null,
+        "sensibilidad": null,
+        "especificidad": 0.625,
+        "vpp": 0.0,
+        "vpn": 1.0,
+        "tp": 0,
+        "fn": 0,
+        "fp": 3,
+        "tn": 5
+      },
+      "Melanoma Invasive": {
+        "n": 7,
+        "melanomas": 7,
+        "auc": null,
+        "sensibilidad": 0.7142857142857143,
+        "especificidad": null,
+        "vpp": 1.0,
+        "vpn": 0.0,
+        "tp": 5,
+        "fn": 2,
+        "fp": 0,
+        "tn": 0
+      },
+      "Melanoma in situ": {
+        "n": 39,
+        "melanomas": 39,
+        "auc": null,
+        "sensibilidad": 0.8717948717948718,
+        "especificidad": null,
+        "vpp": 1.0,
+        "vpn": 0.0,
+        "tp": 34,
+        "fn": 5,
+        "fp": 0,
+        "tn": 0
+      },
+      "Melanoma metastasis": {
+        "n": 21,
+        "melanomas": 21,
+        "auc": null,
+        "sensibilidad": 0.7142857142857143,
+        "especificidad": null,
+        "vpp": 1.0,
+        "vpn": 0.0,
+        "tp": 15,
+        "fn": 6,
+        "fp": 0,
+        "tn": 0
+      },
+      "Melanoma, NOS": {
+        "n": 384,
+        "melanomas": 384,
+        "auc": null,
+        "sensibilidad": 0.859375,
+        "especificidad": null,
+        "vpp": 1.0,
+        "vpn": 0.0,
+        "tp": 330,
+        "fn": 54,
+        "fp": 0,
+        "tn": 0
+      },
+      "Nevus": {
+        "n": 692,
+        "melanomas": 0,
+        "auc": null,
+        "sensibilidad": null,
+        "especificidad": 0.7687861271676301,
+        "vpp": 0.0,
+        "vpn": 1.0,
+        "tp": 0,
+        "fn": 0,
+        "fp": 160,
+        "tn": 532
+      }
+    },
+    "cam_melanomas": {
+      "n": 450,
+      "pointing_game": 0.9222222222222223,
+      "fraccion_evidencia_en_lesion": 0.8424607896160973,
+      "fraccion_area_lesion": 0.7048072562358277
+    }
+  }
+}

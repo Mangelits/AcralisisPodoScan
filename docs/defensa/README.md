@@ -14,6 +14,7 @@ decisiones y su porqué, verificados contra el repositorio, para redactar ambas 
 | [07_limitaciones_trabajo_futuro.md](07_limitaciones_trabajo_futuro.md) | Limitaciones honestas y siguientes pasos | Conclusiones → cierre |
 | [08_preguntas_defensa.md](08_preguntas_defensa.md) | Preguntas probables del tribunal con respuesta corta | Preparación de la defensa |
 | [09_material_presentacion.md](09_material_presentacion.md) | Cifras clave, figuras disponibles y guion de la demo | Presentación |
+| [11_validacion_externa_v5.md](11_validacion_externa_v5.md) | Validación externa del v4 (ISIC, otros países) y experimento v5 | Resultados / validez externa → diapositiva de validación externa |
 
 Documentos técnicos de referencia: [`../evaluation.md`](../evaluation.md) (protocolo),
 [`../datasets.md`](../datasets.md) (inventario de datos), [`../architecture.md`](../architecture.md),

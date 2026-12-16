@@ -32,3 +32,8 @@ Dos notebooks independientes, con protocolos fijados **antes** de ejecutarlos:
      `pytest tests` (los tests de paridad usan las imágenes de referencia del propio v5).
    - **v4:** no se toca nada; el v5 se documenta como experimento.
 3. En ambos casos, los resultados externos van a la memoria (validez externa) y a la defensa.
+
+## Resultado
+
+Las dos ejecuciones terminaron sin errores. El notebook 06 imprimió **«MANTENER v4»** (fallan las
+condiciones 1 y 3 de la regla). Análisis completo: [11_validacion_externa_v5.md](11_validacion_externa_v5.md).

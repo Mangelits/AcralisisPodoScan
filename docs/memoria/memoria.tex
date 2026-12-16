@@ -1,0 +1,526 @@
+% =====================================================================
+%  AcralisisPodoScan · Memoria del proyecto
+%  Compilar: pdflatex memoria.tex  (dos veces, para el índice)
+% =====================================================================
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[spanish,es-tabla,es-nodecimaldot]{babel}
+\usepackage{lmodern}
+\usepackage[a4paper,margin=2.5cm]{geometry}
+\usepackage{graphicx}
+\graphicspath{{figuras/}}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs,tabularx,array}
+\usepackage{caption}
+\usepackage{float}
+\usepackage{enumitem}
+\usepackage[table]{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta}
+\usepackage[hidelinks]{hyperref}
+
+% Colores de la marca
+\definecolor{azul}{HTML}{134E6F}
+\definecolor{turquesa}{HTML}{6CCFC5}
+\definecolor{gris}{HTML}{4A5D6B}
+
+\makeatletter
+\renewcommand\section{\@startsection{section}{1}{\z@}{-3.2ex \@plus -1ex \@minus -.2ex}{1.6ex \@plus .2ex}{\normalfont\Large\bfseries\color{azul}}}
+\renewcommand\subsection{\@startsection{subsection}{2}{\z@}{-2.6ex \@plus -1ex \@minus -.2ex}{1.0ex \@plus .2ex}{\normalfont\large\bfseries\color{azul}}}
+\makeatother
+\captionsetup{font=small,labelfont={bf,color=azul}}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt}
+\setlist{itemsep=2pt,topsep=4pt}
+\renewcommand{\arraystretch}{1.15}
+
+% Datos de la portada (editar aquí)
+\newcommand{\Titulo}{AcralisisPodoScan}
+\newcommand{\Subtitulo}{Triaje del melanoma acral con aprendizaje profundo\\para profesionales de la podología}
+\newcommand{\Autor}{Autor/a del proyecto}
+
+\newcommand{\aviso}[1]{\par\smallskip\noindent\colorbox{azul!8}{\parbox{\dimexpr\linewidth-2\fboxsep}{\small #1}}\par\smallskip}
+
+\begin{document}
+
+% ---------------------------------------------------------------------
+\begin{titlepage}
+  \centering
+  \vspace*{3cm}
+  {\color{azul}\rule{\linewidth}{1.2pt}}\\[1.2cm]
+  {\fontsize{34}{40}\selectfont\bfseries\color{azul}\Titulo\par}
+  \vspace{0.6cm}
+  {\Large \Subtitulo\par}
+  \vspace{1.2cm}
+  {\color{turquesa}\rule{0.35\linewidth}{3pt}}\\[1.2cm]
+  {\large Memoria del proyecto\par}
+  \vfill
+  {\large \Autor\par}
+  \vspace{1.5cm}
+  \aviso{\centering Herramienta de apoyo a la decisión clínica. No sustituye el diagnóstico profesional.}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+% ---------------------------------------------------------------------
+\section*{Resumen}
+\addcontentsline{toc}{section}{Resumen}
+
+El melanoma acral aparece en plantas, palmas y uñas, y suele diagnosticarse tarde. El podólogo
+ve el pie con frecuencia, así que está en buena posición para detectarlo pronto. Este proyecto
+construye \textbf{AcralisisPodoScan}, un sistema de \textbf{triaje} (no de diagnóstico) que, a partir
+de una imagen dermatoscópica, da un nivel de riesgo explicado y una recomendación de derivación.
+
+El modelo final es un conjunto de cinco EfficientNet-B0 entrenadas con las 896 imágenes acrales
+de DERM12345 (351 pacientes, de ellos 24 con melanoma). En validación cruzada repetida por paciente
+alcanza una AUC de \textbf{0,984} y una sensibilidad de \textbf{0,926}; en el conjunto de test del
+artículo original, evaluado una sola vez, una AUC de \textbf{0,915}. En una \textbf{validación externa}
+con 1.151 imágenes acrales de otros países mantiene una AUC de \textbf{0,903}. Un experimento
+posterior con preentreno en el ISIC Archive no superó la regla de decisión fijada de antemano, y
+se conserva el modelo original.
+
+El sistema se compone de cinco microservicios en Docker (ingesta, preprocesado, modelo, orquestador
+e interfaz web) con persistencia en Firebase, mapa de calor del modelo e interfaz accesible.
+
+% ---------------------------------------------------------------------
+\section{Introducción}
+
+\subsection{Problema clínico}
+
+El melanoma acral lentiginoso es el subtipo de melanoma más frecuente en personas de piel oscura y
+el que peor pronóstico suele tener, porque se detecta en fases avanzadas: las lesiones del pie se
+confunden con nevus, hematomas o traumatismos, y el paciente rara vez las mira. La podología es,
+en muchos casos, la primera consulta sanitaria que ve esa piel.
+
+\subsection{Objetivo}
+
+Desarrollar una herramienta que ayude al podólogo a decidir \textbf{si derivar} una lesión
+pigmentada acral a dermatología, a partir de una imagen dermatoscópica:
+
+\begin{itemize}
+  \item Clasificación \textbf{benigno} frente a \textbf{sospechoso de melanoma}, con probabilidad calibrada.
+  \item Tres niveles de riesgo con umbrales explícitos: bajo, intermedio (requiere revisión) y alto.
+  \item Explicación visual de dónde se fija el modelo.
+  \item Un sistema completo y reproducible: microservicios, persistencia e interfaz clínica.
+\end{itemize}
+
+\aviso{\textbf{Alcance.} Es una herramienta de triaje. No diagnostica ni sustituye la valoración
+dermatoscópica ni la biopsia. No es un producto sanitario certificado.}
+
+% ---------------------------------------------------------------------
+\section{Datos}
+
+\subsection{Conjunto utilizado: DERM12345}
+
+DERM12345 \cite{derm12345} reúne 12.345 imágenes dermatoscópicas de Turquía con 40 subclases y
+licencia CC BY 4.0. Es el único conjunto público con subclases acrales explícitas e identificador de
+paciente, imprescindible para no mezclar pacientes entre entrenamiento y evaluación.
+
+\begin{table}[H]
+\centering
+\caption{Subconjunto acral de DERM12345 usado en el proyecto.}
+\begin{tabular}{lr}
+\toprule
+Imágenes / pacientes & 896 / 351 \\
+Benignos (nevus acrales juncionales, compuestos y displásicos) & 760 \\
+Melanomas (lentiginoso 60 + nodular 76) & 136 \\
+\textbf{Pacientes con melanoma} & \textbf{24} \\
+Partición del artículo: entrenamiento / test & 715 / 181 imágenes \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Conjuntos descartados}
+
+\begin{table}[H]
+\centering
+\caption{Conjuntos evaluados y motivo del descarte.}
+\begin{tabularx}{\linewidth}{lX}
+\toprule
+Conjunto & Motivo \\
+\midrule
+BCN20000 & Licencia ambigua, acrales sin desglosar por diagnóstico y solapamiento con ISIC (duplicados). \\
+HAM10000 & Casi sin imágenes acrales; licencia no comercial; base del ISIC. \\
+Hematoma / traumatismo & No existe ningún conjunto público etiquetado. \\
+Datos clínicos propios & Requieren acuerdo con centros y aprobación ética. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Sesgos encontrados}
+
+\begin{itemize}
+  \item \textbf{Atajo de recorte.} En el entrenamiento del artículo, el 69\,\% de los melanomas
+        están recortados a mano frente al 7\,\% de los nevus: un modelo puede aprender ``recortada =
+        melanoma''. Se corrige recortando \emph{todas} las imágenes alrededor de la lesión.
+  \item \textbf{Pocos pacientes.} Los 136 melanomas vienen de solo 24 pacientes (uno aporta 22
+        imágenes). Un único test de 8 pacientes es demasiado ruidoso, lo que obliga a usar
+        validación cruzada por paciente.
+  \item \textbf{Una sola población y una sola modalidad} (dermatoscopia en Turquía), lo que motiva
+        la validación externa de la sección~\ref{sec:externa}.
+\end{itemize}
+
+% ---------------------------------------------------------------------
+\section{Metodología}
+
+\subsection{Preprocesado}
+
+\begin{enumerate}
+  \item Orientación EXIF y conversión a RGB.
+  \item \textbf{Recorte centrado en la lesión}: umbral de Otsu sobre la luminancia, ignorando la
+        viñeta del dermatoscopio, y recorte cuadrado de 1,5 veces el lado mayor de la lesión.
+  \item Redimensionado a 224\,px y normalización de ImageNet.
+  \item Aumento de datos solo en entrenamiento: volteos, rotación libre, recorte suave y
+        variación de color suave (el color es diagnóstico).
+\end{enumerate}
+
+El mismo código (\texttt{prepare\_input}) se usa en el entrenamiento y en producción.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.9\linewidth]{00_recortes.png}
+\caption{Recorte centrado en la lesión en benignos y melanomas.}
+\end{figure}
+
+\subsection{Modelo}
+
+EfficientNet-B0 \cite{efficientnet} preentrenada en ImageNet con una salida binaria (logit).
+Se entrena con entropía cruzada binaria ponderada por el desbalance (1:6), AdamW,
+\emph{OneCycle}, precisión mixta y 20 épocas fijas.
+
+En producción se usan los \textbf{cinco modelos} de la validación cruzada como conjunto, con
+\textbf{TTA} de cuatro volteos, exportados a ONNX para servirse en CPU sin PyTorch.
+
+\subsection{Protocolo de evaluación}
+
+El protocolo se fijó \textbf{antes de entrenar} para evitar ajustar decisiones a los resultados:
+
+\begin{table}[H]
+\centering
+\caption{Fases del protocolo de evaluación.}
+\begin{tabularx}{\linewidth}{llX}
+\toprule
+Fase & Datos & Uso \\
+\midrule
+F1 · Selección & Entrenamiento del artículo, CV 5$\times$3 & Elegir entre tres candidatos fijados de antemano (regla de 1 error estándar) \\
+F2 · Hold-out & Test del artículo (8 pacientes con melanoma) & Evaluación honesta, \textbf{una sola vez} \\
+F3 · Estimación & Las 896 imágenes, CV 5$\times$3 por paciente & Cifra principal y modelos de producción \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{itemize}
+  \item \textbf{Métricas:} sensibilidad (la principal en clínica: un melanoma no derivado es el
+        error más caro), AUC (para elegir modelo), especificidad, VPP, VPN, pacientes detectados y
+        Brier. Intervalos de confianza del 95\,\% por \emph{bootstrap} agrupando por paciente.
+  \item \textbf{Calibración} de Platt \cite{platt} sobre predicciones fuera de pliegue (OOF).
+  \item \textbf{Umbrales:} derivación con sensibilidad $\geq 0{,}95$ y riesgo alto con
+        especificidad $\geq 0{,}95$, elegidos con datos OOF.
+\end{itemize}
+
+\subsection{Explicabilidad}
+
+EfficientNet termina en un promedio global seguido de una capa lineal, de modo que el logit se
+descompone \emph{exactamente} por regiones:
+\[
+  \text{logit} = \mathbf{w}\cdot\overline{A} + b = \overline{\mathbf{w}\cdot A} + b ,
+\]
+donde $A$ son los mapas de características finales. Ese mapa (CAM \cite{cam}) se calcula en el
+propio modelo desplegado, sin reentrenar, y se superpone a la región analizada en la interfaz.
+
+% ---------------------------------------------------------------------
+\section{Desarrollo del modelo}
+
+El modelo se construyó en cuatro iteraciones; cada una corrige un problema detectado en la anterior.
+
+\begin{table}[H]
+\centering
+\caption{Evolución del modelo.}
+\begin{tabularx}{\linewidth}{lXX}
+\toprule
+Versión & Cambio & Resultado y lección \\
+\midrule
+v1 & Línea base: redimensionado y partición del artículo & AUC 0,976 pero sensibilidad 0,75: umbral elegido con muy pocos melanomas. Se descubre el atajo de recorte \\
+v2 & Recorte centrado en la lesión y umbral por CV & Sensibilidad 0,90 en CV pero 0,76 en test: el test de 8 pacientes es muy ruidoso \\
+v3 & CV 5$\times$3 repetida por paciente sobre las 896 imágenes & AUC 0,982, sensibilidad 0,917, 22--23 de 24 pacientes detectados \\
+\textbf{v4} & Protocolo fijado, 3 candidatos, conjunto + TTA, calibración, ONNX & \textbf{Modelo final}: AUC 0,984, sensibilidad 0,926, 23 de 24 pacientes \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+En la selección (F1) los tres candidatos (B0 a 224\,px, B0 muy regularizada y B2 a 288\,px)
+\textbf{empataron} (AUC OOF 0,9976). La regla de un error estándar eligió el más simple: con 24
+pacientes, más capacidad no aporta una mejora distinguible del azar.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\linewidth]{01_seleccion.png}
+\caption{Selección del candidato: AUC por pliegue de los tres candidatos y curva ROC OOF.}
+\end{figure}
+
+% ---------------------------------------------------------------------
+\section{Resultados}
+
+\begin{table}[H]
+\centering
+\caption{Resultados del modelo final (v4).}
+\begin{tabular}{lcc}
+\toprule
+Métrica & CV 5$\times$3 (896 imágenes) & Hold-out del artículo \\
+\midrule
+AUC & \textbf{0,984} $\pm$ 0,004 & \textbf{0,915} (IC95 0,72--1,00) \\
+Sensibilidad & \textbf{0,926} $\pm$ 0,019 & 0,821 (IC95 0,53--1,00) \\
+Especificidad & 0,950 $\pm$ 0,008 & 0,967 (IC95 0,92--1,00) \\
+VPP / VPN & 0,77 / 0,99 & 0,82 / 0,97 \\
+Pacientes con melanoma detectados & 23 / 24 & 6 / 8 \\
+Brier (calibración) & 0,031 & -- \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{03_final_roc_calibracion.png}
+\caption{Modelo final: curva ROC, fiabilidad de la probabilidad calibrada y distribución con los umbrales.}
+\end{figure}
+
+\subsection{Desgloses}
+
+\begin{itemize}
+  \item \textbf{Cámara estándar} (sin recorte manual): AUC 0,973, sensibilidad 0,889. Es la cifra
+        más realista para uso clínico.
+  \item \textbf{Melanoma nodular}: sensibilidad 0,996. \textbf{Melanoma lentiginoso}: 0,839, el
+        punto débil del modelo, y el subtipo más frecuente en el pie.
+  \item Los \textbf{nevus displásicos compuestos} provocan más falsas alarmas (especificidad 0,74):
+        son los benignos más parecidos al melanoma.
+  \item Niveles de riesgo (OOF): el 94,9\,\% de los melanomas cae en riesgo alto y el 93,3\,\% de
+        los benignos en riesgo bajo.
+\end{itemize}
+
+\subsection{¿Hay sobreajuste?}
+
+No en el sentido clásico:
+\begin{itemize}
+  \item La pérdida de validación se estabiliza sin repuntar (figura~\ref{fig:curvas}).
+  \item Ningún paciente aparece en dos particiones.
+  \item Candidatos fijados de antemano, regla de un error estándar y test mirado una sola vez.
+\end{itemize}
+
+La caída de la CV (0,984) al hold-out (0,915) se explica por el \textbf{cambio de distribución}
+(el test tiene muchas menos imágenes recortadas, que son las fáciles) y por el \textbf{tamaño} del
+test: con 8 pacientes, uno solo mueve la sensibilidad unos 12 puntos.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\linewidth]{02_curvas_aprendizaje.png}
+\caption{Curvas de aprendizaje: pérdida y AUC de entrenamiento y validación por época.}
+\label{fig:curvas}
+\end{figure}
+
+% ---------------------------------------------------------------------
+\section{Validación externa}\label{sec:externa}
+
+Para medir la validez externa, la principal limitación del proyecto, se evaluó el modelo
+\textbf{congelado} (sin recalibrar ni mover umbrales) sobre \textbf{1.151 imágenes acrales del ISIC
+Archive} \cite{isic} que no pertenecen a DERM12345: 451 melanomas y 700 benignos de Barcelona,
+Viena, Sídney, Nueva York y otras fuentes.
+
+\begin{table}[H]
+\centering
+\caption{Del dominio de entrenamiento a otros países.}
+\begin{tabular}{lccc}
+\toprule
+Métrica & CV interna & Hold-out & \textbf{Externa} \\
+\midrule
+AUC & 0,984 & 0,915 & \textbf{0,903} (IC95 0,87--0,93) \\
+Sensibilidad & 0,926 & 0,821 & \textbf{0,851} (IC95 0,79--0,90) \\
+Especificidad & 0,950 & 0,967 & 0,767 (IC95 0,71--0,82) \\
+Brier & 0,031 & -- & 0,141 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{itemize}
+  \item \textbf{El modelo generaliza:} la AUC externa (0,903) es prácticamente la del hold-out.
+  \item \textbf{Los umbrales no se trasladan igual:} la especificidad cae a 0,77 y el modelo
+        subestima la probabilidad. En un centro nuevo habría que \textbf{recalibrar}.
+  \item \textbf{Punto débil:} lesiones de localización acral sin precisar y la colección MILK
+        (sensibilidad cercana a 0,6), sobre todo lesiones planas y poco pigmentadas.
+  \item \textbf{Explicabilidad:} en el 92\,\% de los melanomas el máximo del mapa de calor cae
+        dentro de la lesión.
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{04_externa_v4_roc_calibracion.png}
+\caption{Validación externa: ROC, distribución de probabilidades con los umbrales congelados y fiabilidad.}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{05_externa_v4_ejemplos_cam.png}
+\caption{Ejemplos externos con su mapa de calor: aciertos, melanomas no detectados y falsas alarmas.
+Imágenes del ISIC Archive (créditos en \texttt{figuras/05\_externa\_v4\_ejemplos\_cam\_creditos.txt}).}
+\end{figure}
+
+\subsection{Experimento: preentreno con el ISIC (v5)}
+
+Se probó si preentrenar con unas 25.000 imágenes no acrales del ISIC (8.359 melanomas), antes del
+mismo ajuste fino acral, mejoraba la validez externa. La limpieza excluyó DERM12345, todo lo acral,
+los pacientes compartidos y, mediante \emph{hash} perceptual, los casi duplicados del conjunto de
+evaluación. La regla de adopción se fijó de antemano:
+
+\begin{table}[H]
+\centering
+\caption{Regla de decisión del v5 frente al v4.}
+\begin{tabularx}{\linewidth}{Xcc}
+\toprule
+Condición & Resultado & ¿Cumple? \\
+\midrule
+AUC externa mayor, con IC95 de la diferencia sin el 0 & $+0{,}013$ $[-0{,}001;\ +0{,}029]$ & No \\
+AUC interna no peor que un error estándar & $-0{,}002$ (ES 0,005) & Sí \\
+Sensibilidad interna no baja más de 2 puntos & $-2{,}45$ puntos & No \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Se \textbf{mantiene el v4}. El v5 mejora la AUC externa y la calibración, pero de forma pequeña
+y no significativa; además, parte de esa ganancia puede deberse a que el preentreno incluye
+imágenes no acrales de los mismos centros del conjunto externo.
+
+% ---------------------------------------------------------------------
+\section{Sistema}
+
+\subsection{Arquitectura}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  node distance=0.6cm and 1.1cm,
+  box/.style={draw=azul, line width=0.9pt, rounded corners=4pt, fill=azul!6,
+              minimum width=2.6cm, minimum height=1.05cm, align=center, font=\small},
+  core/.style={box, fill=azul, text=white},
+  data/.style={box, draw=turquesa!70!black, fill=turquesa!25},
+  arr/.style={-{Stealth[length=2.2mm]}, line width=0.9pt, color=gris}]
+  \node[box] (ui) {MS3 · Interfaz\\\footnotesize nginx};
+  \node[core, right=of ui] (orq) {Orquestador\\\footnotesize /api};
+  \node[box, right=of orq, yshift=1.3cm] (ms1) {MS1 · Ingesta};
+  \node[box, right=of orq] (ms2) {MS2 · Preprocesado};
+  \node[box, right=of orq, yshift=-1.3cm] (ms4) {MS4 · Modelo\\\footnotesize ONNX + CAM};
+  \node[data, below=of orq, yshift=-0.8cm] (fb) {Firebase\\\footnotesize Firestore};
+  \node[data, below=of ms4] (mod) {Modelo v4\\\footnotesize Kaggle};
+  \draw[arr] (ui) -- (orq);
+  \draw[arr] (orq) -- (ms1.west);
+  \draw[arr] (orq) -- (ms2);
+  \draw[arr] (orq) -- (ms4.west);
+  \draw[arr] (orq) -- (fb);
+  \draw[arr, dashed] (mod) -- (ms4);
+\end{tikzpicture}
+\caption{Arquitectura de microservicios. Todo se levanta con \texttt{docker compose up}.}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\caption{Servicios del sistema.}
+\begin{tabularx}{\linewidth}{lX}
+\toprule
+Servicio & Función \\
+\midrule
+MS1 · Ingesta & Valida formato real, tamaño y resolución; mide brillo y nitidez; elimina EXIF; sirve los marcadores genómicos \\
+MS2 · Preprocesado & Recorte centrado en la lesión y normalización, con el mismo código que el entrenamiento \\
+MS4 · Modelo & Conjunto ONNX: probabilidad calibrada, nivel de riesgo y mapa de calor \\
+Orquestador & Único punto de entrada; encadena los servicios, añade el paquete de derivación y guarda el historial \\
+MS3 · Interfaz & Aplicación web servida por nginx, que reenvía \texttt{/api} al orquestador \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Calidad, seguridad y rendimiento}
+
+\begin{itemize}
+  \item \textbf{15 pruebas de punta a punta}, incluida la \textbf{paridad numérica} con el
+        notebook en 8 imágenes ($|\Delta p| < 10^{-3}$).
+  \item \textbf{Latencia}: unos 0,3\,s por análisis completo en CPU.
+  \item Contenedores sin privilegios con comprobación de salud y arranque ordenado; servicios
+        internos no expuestos.
+  \item Código de paciente seudonimizado, metadatos EXIF eliminados, cabeceras de seguridad en
+        nginx y texto del servidor insertado sin interpretar HTML.
+\end{itemize}
+
+\subsection{Interfaz}
+
+La interfaz se organiza en secciones: inicio, nuevo análisis, historial, modelo y perfiles.
+
+\begin{itemize}
+  \item \textbf{Nuevo análisis:} código de paciente seudonimizado, localización, carga por clic o
+        arrastre y guía de captura.
+  \item \textbf{Resultado:} nivel de riesgo, probabilidad calibrada, barra con los umbrales (con su
+        tabla equivalente), mapa de calor sobre la zona analizada, paquete de derivación con
+        marcadores genómicos e informe imprimible.
+  \item \textbf{Historial} por paciente con gráfico de evolución.
+  \item \textbf{Perfiles} profesionales locales, guardados solo en el navegador.
+\end{itemize}
+
+Accesibilidad (WCAG 2.1 AA): el riesgo se comunica con \textbf{icono, texto y color}, nunca solo
+con color; contraste mínimo de 4,5:1; foco visible y navegación con teclado; cuerpo de texto de
+16\,px o más; diseño adaptado a tableta y escritorio; estados de carga, vacío y error
+diferenciados; y aviso permanente de que la herramienta no diagnostica.
+
+% ---------------------------------------------------------------------
+\section{Limitaciones y trabajo futuro}
+
+\begin{table}[H]
+\centering
+\caption{Limitaciones principales.}
+\begin{tabularx}{\linewidth}{lX}
+\toprule
+Limitación & Consecuencia \\
+\midrule
+24 pacientes con melanoma & Intervalos de confianza anchos \\
+Melanoma lentiginoso & Peor detectado (sensibilidad 0,84), y es el más frecuente en el pie \\
+Cambio de dominio & Fuera de Turquía la especificidad cae; hay que recalibrar por centro \\
+Solo dermatoscopia & Las fotos de móvil sin dermatoscopio quedan fuera de distribución \\
+Sin clase hematoma ni subungueal & El modelo no distingue traumatismo de melanoma \\
+Sin autenticación ni certificación & No apto para uso clínico real \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Trabajo futuro, por prioridad:
+\begin{enumerate}
+  \item Más pacientes con melanoma acral, sobre todo lentiginoso precoz.
+  \item Recalibración por centro y validación prospectiva.
+  \item Clases de hematoma/traumatismo y lesiones subungueales.
+  \item Segmentación de la lesión en lugar del recorte por umbral.
+  \item Autenticación con roles, despliegue en la nube e integración continua.
+\end{enumerate}
+
+% ---------------------------------------------------------------------
+\section{Conclusiones}
+
+\begin{itemize}
+  \item Se ha construido un sistema completo de \textbf{triaje del melanoma acral}: modelo,
+        microservicios, persistencia e interfaz accesible, reproducible con un solo comando.
+  \item El modelo alcanza una AUC de 0,984 en validación cruzada por paciente y, lo más relevante,
+        \textbf{mantiene una AUC de 0,903 en imágenes de otros países}.
+  \item La metodología (protocolo fijado de antemano, validación por paciente, test mirado una
+        vez, reglas de decisión explícitas) evita el sobreajuste de selección y permite fiarse de
+        las cifras, incluso cuando un experimento no sale como se esperaba.
+  \item El factor limitante no es el modelo sino los \textbf{datos}: hacen falta más pacientes
+        con melanoma acral, sobre todo lentiginoso.
+\end{itemize}
+
+% ---------------------------------------------------------------------
+\begin{thebibliography}{9}
+\bibitem{derm12345} A. Yilmaz \emph{et al.} DERM12345: A large, multisource dermatoscopic skin lesion dataset with 40 subclasses. \emph{Scientific Data}, 11:1302, 2024.
+\bibitem{efficientnet} M. Tan y Q. V. Le. EfficientNet: Rethinking model scaling for convolutional neural networks. \emph{ICML}, 2019.
+\bibitem{platt} J. Platt. Probabilistic outputs for support vector machines and comparisons to regularized likelihood methods. \emph{Advances in Large Margin Classifiers}, 1999.
+\bibitem{cam} B. Zhou \emph{et al.} Learning deep features for discriminative localization. \emph{CVPR}, 2016.
+\bibitem{isic} International Skin Imaging Collaboration. ISIC Archive. \url{https://www.isic-archive.com}.
+\bibitem{wcag} W3C. Web Content Accessibility Guidelines (WCAG) 2.1.
+\end{thebibliography}
+
+\end{document}
