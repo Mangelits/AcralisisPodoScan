@@ -138,3 +138,8 @@ con melanoma**, no más ajuste; reentrenar para subir el hold-out sería sobreaj
 | Latencia | 331 ms por análisis completo en CPU (ingesta 26 · preprocesado 47 · modelo 249) |
 | Robustez | 415 formato no válido · 422 imagen < 224 px · aviso de imagen oscura/desenfocada |
 | Accesibilidad | Contraste ≥ 4,5:1 medido en modo claro y oscuro |
+
+## Validación externa
+
+Resultados del v4 en 1.151 imágenes acrales del ISIC de otros países (AUC 0,903) y del experimento
+v5: [11_validacion_externa_v5.md](11_validacion_externa_v5.md).

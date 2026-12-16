@@ -6,7 +6,7 @@
 |---|---|---|
 | **24 pacientes con melanoma** | Intervalos de confianza anchos; el test del paper (8 pacientes) es muy ruidoso | CV repetida por paciente; IC95 por bootstrap de pacientes; se informa la incertidumbre |
 | **Melanoma lentiginoso (ALM) peor detectado** | Sensibilidad 0,84 frente a 0,996 del nodular; el ALM es el subtipo acral más frecuente | Declarado; prioridad de datos: más casos de ALM, sobre todo en fase precoz |
-| Población de un único país | Validez externa no demostrada | Declarado; requiere validación externa |
+| Entrenado con un único país | Fuera del dominio la AUC se mantiene (0,90) pero la especificidad cae a 0,77 y la calibración se desplaza | **Validación externa hecha** (1.151 imágenes ISIC de otros países); en un centro nuevo habría que recalibrar los umbrales |
 | Atajo de recorte residual | La CV global sobrestima; el subgrupo estándar rinde menos | `lesion_crop` + métricas por subgrupo; se reporta la cifra del subgrupo estándar |
 | Solo dermatoscopia | Fotos de móvil sin dermatoscopio fuera de distribución | Guía de captura en la interfaz; limitación en la model card |
 | Sin clase hematoma/traumatismo ni subungueal | El modelo no distingue trauma de melanoma | Modelo binario; declarado |
@@ -19,7 +19,7 @@
 
 1. **Más pacientes con melanoma acral, sobre todo ALM precoz** (el subtipo peor detectado): BCN20000 (resolver licencia y duplicados), consulta
    filtrada del ISIC Archive, colaboración con centros clínicos.
-2. **Validación externa** en otra población antes de cualquier uso clínico.
+2. **Recalibración por centro** y validación prospectiva antes de cualquier uso clínico (la validación externa retrospectiva ya está hecha: AUC 0,90).
 3. Clase **hematoma/traumatismo** y lesiones **subungueales** (dataset propio).
 4. **Segmentación** (U-Net) en lugar del recorte por Otsu; mapas de atención (Grad-CAM) explicativos.
 5. Conectores reales con **TCGA/GDC** y **Scopus** en MS1.

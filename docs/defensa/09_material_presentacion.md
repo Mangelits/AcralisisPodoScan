@@ -10,6 +10,8 @@
 | Hold-out (test del paper, una vez) | AUC **0,915** · sensibilidad **0,821** · especificidad **0,967** · 6/8 pacientes |
 | **CV 5×3 por paciente (896 img)** | AUC **0,984** · sensibilidad **0,926** · especificidad **0,950** · **23/24** pacientes · Brier 0,031 |
 | Solo cámara estándar | AUC 0,973 · sensibilidad 0,889 · especificidad 0,953 |
+| **Validación externa** (1.151 img ISIC, otros países) | AUC **0,903** · sensibilidad **0,851** · especificidad 0,767 · 72/96 lesiones |
+| Experimento v5 (preentreno ISIC) | AUC externa 0,916 (+0,013, no significativo) → se mantiene el v4 |
 | Punto débil | Melanoma lentiginoso (ALM): sensibilidad 0,84 (nodular 0,996) |
 | Evolución de la sensibilidad en el test | v1 0,75 → v3 0,79–0,81 → **v4 0,82** |
 | Latencia de un análisis completo | **~0,3 s** en CPU (modelo ~0,2 s) |
