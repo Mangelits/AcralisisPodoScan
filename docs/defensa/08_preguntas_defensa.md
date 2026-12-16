@@ -82,3 +82,11 @@ sanitario. Es una prueba de concepto de triaje, con sus límites declarados.
 **¿Qué harías con más tiempo?**
 Más pacientes con melanoma acral (lo que más mejoraría el modelo), validación externa, clase
 hematoma, segmentación con U-Net y conectores reales a TCGA/Scopus.
+
+**¿Cómo controlas quién puede usar la aplicación, sin pagar un servidor?**
+Firebase Authentication para las cuentas y licencias por tiempo en Firestore. Como en el plan gratuito
+no hay Cloud Functions, la lógica de permisos está en las **reglas de seguridad**: la activación de un
+código es un lote atómico que las reglas validan comprobando ambos documentos (`getAfter`) y la hora
+del servidor, así que no se puede falsificar, reutilizar ni alargar una licencia. Además, el
+orquestador verifica el token de cada petición y la licencia antes de analizar. Lo demuestran 9 tests
+de seguridad contra los emuladores de Firebase.

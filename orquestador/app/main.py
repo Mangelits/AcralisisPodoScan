@@ -3,14 +3,16 @@
 Único punto de entrada del frontend. Coordina el flujo de un análisis:
 
     MS1 /ingest  →  MS2 /preprocess  →  MS4 /predict  →  (si hay derivación) MS1 /markers
-                                                     →  guardado en Firestore
 
-Endpoints públicos (prefijo /api):
-  - GET  /api/health             estado agregado de todos los servicios
-  - GET  /api/model              resumen de la model card (versión, métricas, umbrales)
-  - POST /api/analyze            sube una imagen y devuelve el informe de triaje
-  - GET  /api/analyses           historial (filtrable por código de paciente)
-  - GET  /api/analyses/{id}      un análisis concreto
+Seguridad: /api/analyze exige un token de Firebase de un colegiado con **licencia vigente**
+(app/auth.py). El historial se guarda en Firestore desde el navegador, bajo users/{uid}/analyses,
+protegido por las reglas de seguridad: el orquestador no guarda datos de pacientes.
+
+Endpoints (prefijo /api):
+  - GET  /api/health             estado agregado de todos los servicios (público)
+  - GET  /api/model              resumen de la model card (público)
+  - GET  /api/me                 usuario de la sesión y estado de su licencia (token)
+  - POST /api/analyze            sube una imagen y devuelve el informe de triaje (token + licencia)
 """
 import os
 import time
@@ -18,11 +20,10 @@ import uuid
 from datetime import datetime, timezone
 
 import httpx
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile
-from fastapi.concurrency import run_in_threadpool
+from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 
-from .storage import get_storage
+from .auth import AUTH_EMULATOR, PROJECT_ID, User, load_user, require_licensed_user
 
 MS1_URL = os.getenv("MS1_URL", "http://ms1-ingesta:8001")
 MS2_URL = os.getenv("MS2_URL", "http://ms2-procesamiento:8002")
@@ -44,7 +45,6 @@ app = FastAPI(
     version="1.0.0",
 )
 app.add_middleware(CORSMiddleware, allow_origins=CORS_ORIGINS, allow_methods=["GET", "POST"], allow_headers=["*"])
-storage = get_storage()
 
 
 async def call(client: httpx.AsyncClient, service: str, method: str, path: str, **kw) -> dict:
@@ -72,7 +72,7 @@ async def health() -> dict:
                 out[name] = (await client.get(url + "/health")).json()
             except (httpx.HTTPError, ValueError) as e:
                 out[name] = {"status": "down", "error": type(e).__name__}
-    out["storage"] = {"status": "ok", "backend": storage.backend}
+    out["auth"] = {"status": "ok", "project": PROJECT_ID, "mode": "emulador" if AUTH_EMULATOR else "firebase"}
     ok = all(v.get("status") == "ok" for v in out.values())
     return {"status": "ok" if ok else "degraded", "services": out}
 
@@ -85,8 +85,19 @@ async def model() -> dict:
                                      "thresholds", "risk_levels", "metrics", "data", "limitations")}
 
 
+@app.get("/api/me")
+async def me(authorization: str = Header(default="")) -> dict:
+    if not authorization.lower().startswith("bearer "):
+        raise HTTPException(401, "Inicia sesión.")
+    u = await load_user(authorization.split(" ", 1)[1].strip())
+    return {"uid": u.uid, "email": u.email, "license_ok": u.license_ok, "reason": u.reason,
+            "license_code": u.license_code,
+            "license_expires": u.license_expires.isoformat() if u.license_expires else None}
+
+
 @app.post("/api/analyze")
 async def analyze(image: UploadFile = File(...),
+                  user: User = Depends(require_licensed_user),
                   patient_code: str = Form("", max_length=40, pattern=r"^[A-Za-z0-9_\-]*$"),
                   site: str = Form("planta", pattern=r"^(planta|palma|uña|otro)$")) -> dict:
     t0, timings = time.perf_counter(), {}
@@ -138,19 +149,4 @@ async def analyze(image: UploadFile = File(...),
         "timings": timings,
         "disclaimer": DISCLAIMER,
     }
-    await run_in_threadpool(storage.save, analysis)
     return analysis
-
-
-@app.get("/api/analyses")
-async def list_analyses(patient_code: str | None = None, limit: int = 50) -> dict:
-    items = await run_in_threadpool(storage.list, patient_code, min(max(limit, 1), 200))
-    return {"items": items, "backend": storage.backend}
-
-
-@app.get("/api/analyses/{analysis_id}")
-async def get_analysis(analysis_id: str) -> dict:
-    item = await run_in_threadpool(storage.get, analysis_id)
-    if item is None:
-        raise HTTPException(404, "Análisis no encontrado.")
-    return item

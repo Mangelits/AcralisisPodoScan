@@ -1,0 +1,43 @@
+# === Acralis AI · modo emuladores (desarrollo y tests, sin tocar el Firebase real) ===
+#   docker compose -f docker-compose.yml -f docker-compose.emulators.yml up -d --build
+#
+# Auth y Firestore corren en local con las MISMAS reglas de seguridad (infra/firebase/firestore.rules).
+#   Emulator UI -> http://localhost:4000   (usuarios, documentos; crear admins/{uid} para un admin)
+
+services:
+  firebase-emulators:
+    build: ./infra/firebase
+    container_name: acralis-firebase
+    restart: unless-stopped
+    ports:
+      - "4000:4000"   # Emulator UI
+      - "8080:8080"   # Firestore
+      - "9099:9099"   # Authentication
+    volumes:
+      - ./infra/firebase:/firebase
+    working_dir: /firebase
+    command:
+      - sh
+      - -c
+      - mkdir -p emulator-data && firebase emulators:start --only auth,firestore,ui --project acralisispodoscan --import=./emulator-data --export-on-exit=./emulator-data
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:8080').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      start_period: 40s
+      retries: 10
+
+  orquestador:
+    environment:
+      FIREBASE_AUTH_EMULATOR_HOST: firebase-emulators:9099
+      FIRESTORE_EMULATOR_HOST: firebase-emulators:8080
+      AUTH_CACHE_S: "0"   # los tests revocan licencias y comprueban el efecto al instante
+    depends_on:
+      firebase-emulators: {condition: service_healthy}
+
+  ms3-frontend:
+    build:
+      args:
+        VITE_USE_EMULATORS: "true"
+        VITE_FIREBASE_API_KEY: demo-api-key
+        VITE_FIREBASE_APP_ID: demo-app-id

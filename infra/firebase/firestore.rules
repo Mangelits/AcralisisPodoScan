@@ -1,22 +1,123 @@
 rules_version = '2';
 
-// Reglas de seguridad de Firestore (tarea 8.1).
-// Punto de partida restrictivo: nada es accesible sin autenticación y cada
-// profesional solo accede a sus propios pacientes. Se endurecen en el bloque 8.
+// Acralis AI · reglas de seguridad de Firestore (plan gratuito Spark, sin Cloud Functions).
+//
+// Modelo de datos
+//   admins/{uid}                     solo existe para administradores (se crea desde la consola)
+//   users/{uid}                      perfil del colegiado + licencia activada {code, days, activatedAt}
+//   users/{uid}/analyses/{id}        análisis del colegiado (solo él los ve)
+//   licenses/{code}                  licencias emitidas por un admin
+//                                    {days, status: available|active|revoked, note, createdAt, createdBy,
+//                                     usedBy, usedByEmail, activatedAt}
+//
+// La activación de una licencia es una escritura en lote (batch) de dos documentos: la licencia pasa
+// de "available" a "active" a nombre del usuario y su perfil apunta a ella. Cada regla comprueba el
+// estado del otro documento *después* del lote (getAfter), así que ninguna de las dos escrituras
+// puede hacerse por separado ni con datos inventados.
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Por defecto: denegar todo.
-    match /{document=**} {
-      allow read, write: if false;
+    function signedIn() { return request.auth != null; }
+    function isAdmin() { return signedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)); }
+    function isSelf(uid) { return signedIn() && request.auth.uid == uid; }
+    function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
+
+    // Licencia vigente del usuario: activa (no revocada) y dentro de su plazo.
+    function hasActiveLicense(uid) {
+      let user = get(/databases/$(database)/documents/users/$(uid)).data;
+      return ('license' in user) && user.license != null
+        && get(/databases/$(database)/documents/licenses/$(user.license.code)).data.status == 'active'
+        && get(/databases/$(database)/documents/licenses/$(user.license.code)).data.usedBy == uid
+        && request.time < user.license.activatedAt + duration.value(user.license.days, 'd');
     }
 
-    // Pacientes: solo el profesional propietario (campo ownerId).
-    match /patients/{patientId} {
-      allow read, write: if request.auth != null
-        && resource.data.ownerId == request.auth.uid;
-      allow create: if request.auth != null
-        && request.resource.data.ownerId == request.auth.uid;
+    // Campos de perfil que el propio colegiado puede escribir.
+    function profileKeys() {
+      return ['displayName', 'role', 'colegiadoNumber', 'colegio', 'center', 'defaultSite', 'theme',
+              'email', 'createdAt', 'updatedAt', 'license'];
+    }
+    function validProfile(d) {
+      return d.keys().hasOnly(profileKeys())
+        && d.displayName is string && d.displayName.size() >= 2 && d.displayName.size() <= 80
+        && d.role in ['podologia', 'dermatologia', 'oncologia', 'enfermeria', 'investigacion', 'otro']
+        && (!('colegiadoNumber' in d) || (d.colegiadoNumber is string && d.colegiadoNumber.size() <= 30))
+        && (!('colegio' in d) || (d.colegio is string && d.colegio.size() <= 80))
+        && (!('center' in d) || (d.center is string && d.center.size() <= 80));
+    }
+
+    // ---------------------------------------------------------------- admins
+    match /admins/{uid} {
+      allow get: if isSelf(uid) || isAdmin();
+      allow list: if isAdmin();
+      allow write: if false;            // solo desde la consola de Firebase
+    }
+
+    // ---------------------------------------------------------------- usuarios
+    match /users/{uid} {
+      allow get: if isSelf(uid) || isAdmin();
+      allow list: if isAdmin();
+
+      // Alta: sin licencia (se activa después con un código).
+      allow create: if isSelf(uid) && validProfile(request.resource.data)
+        && (!('license' in request.resource.data) || request.resource.data.license == null);
+
+      // Edición del perfil sin tocar la licencia, o activación de una licencia (lote con licenses/{code}).
+      allow update: if isSelf(uid) && validProfile(request.resource.data) && (
+        !('license' in changed())
+        || (
+          request.resource.data.license.keys().hasOnly(['code', 'days', 'activatedAt'])
+          && request.resource.data.license.activatedAt == request.time
+          && getAfter(/databases/$(database)/documents/licenses/$(request.resource.data.license.code)).data.status == 'active'
+          && getAfter(/databases/$(database)/documents/licenses/$(request.resource.data.license.code)).data.usedBy == uid
+          && getAfter(/databases/$(database)/documents/licenses/$(request.resource.data.license.code)).data.days == request.resource.data.license.days
+          && getAfter(/databases/$(database)/documents/licenses/$(request.resource.data.license.code)).data.activatedAt == request.time
+        )
+      );
+      allow delete: if false;
+
+      // Análisis: privados del colegiado; para guardar uno hace falta licencia vigente.
+      match /analyses/{analysisId} {
+        allow read: if isSelf(uid);
+        allow create: if isSelf(uid) && hasActiveLicense(uid)
+          && request.resource.data.keys().hasAll(['createdAt', 'result', 'model_version'])
+          && request.resource.data.createdAt == request.time;
+        allow update: if false;
+        allow delete: if isSelf(uid);
+      }
+    }
+
+    // ---------------------------------------------------------------- licencias
+    match /licenses/{code} {
+      // Un colegiado puede consultar un código concreto que conoce (no listarlos).
+      allow get: if signedIn();
+      allow list: if isAdmin();
+
+      allow create: if isAdmin()
+        && request.resource.data.keys().hasOnly(['days', 'status', 'note', 'createdAt', 'createdBy'])
+        && request.resource.data.status == 'available'
+        && request.resource.data.days in [30, 90, 180, 365]
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.createdAt == request.time;
+
+      // Admin: revocar o reactivar (no cambia a quién pertenece ni su duración).
+      allow update: if (isAdmin()
+          && changed().hasOnly(['status', 'note'])
+          && request.resource.data.status in ['available', 'active', 'revoked'])
+        // Colegiado: activar un código disponible para sí mismo, en lote con su perfil.
+        || (signedIn()
+          && resource.data.status == 'available'
+          && changed().hasOnly(['status', 'usedBy', 'usedByEmail', 'activatedAt'])
+          && request.resource.data.status == 'active'
+          && request.resource.data.usedBy == request.auth.uid
+          && request.resource.data.activatedAt == request.time
+          && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.license.code == code);
+
+      allow delete: if isAdmin() && resource.data.status == 'available';
+    }
+
+    // Todo lo demás, cerrado.
+    match /{document=**} {
+      allow read, write: if false;
     }
   }
 }

@@ -1,7 +1,10 @@
-"""Tests de punta a punta contra el sistema levantado con `docker compose up`.
+"""Tests de punta a punta contra el sistema levantado en modo emuladores:
 
+    docker compose -f docker-compose.yml -f docker-compose.emulators.yml up -d --build
     pip install -r tests/requirements.txt
     pytest tests/ -v
+
+Los análisis se hacen con un colegiado de prueba con licencia (creado en el emulador de Auth).
 
 Comprueba el flujo completo (orquestador → MS1 → MS2 → MS4), la paridad numérica con el
 notebook de entrenamiento y la gestión de entradas no válidas.
@@ -21,7 +24,15 @@ PARITY_DIR = Path(__file__).resolve().parents[1] / "models" / "parity"
 
 @pytest.fixture(scope="session")
 def client():
-    with httpx.Client(base_url=API, timeout=60) as c:
+    from test_auth_licencias import activate, admin_create_license, create_profile, emulators_up, make_admin, sign_up
+    if not emulators_up():
+        pytest.skip("requiere el stack en modo emuladores (docker-compose.emulators.yml)")
+    admin_uid, admin_token = make_admin()
+    code, _ = admin_create_license(admin_uid, admin_token)
+    uid, token, email = sign_up()
+    create_profile(uid, token, email)
+    activate(uid, token, email, code)
+    with httpx.Client(base_url=API, timeout=60, headers={"Authorization": f"Bearer {token}"}) as c:
         yield c
 
 
@@ -63,15 +74,12 @@ def test_parity_with_training_notebook(client, case, tol):
     assert result["risk"] == {"bajo": "low", "medio": "medium", "alto": "high"}[case["risk"]]
 
 
-def test_analysis_is_persisted_and_listed(client):
+def test_analysis_has_report_fields(client):
     r = client.post("/api/analyze", files={"image": ("lesion.png", png_bytes((600, 400)), "image/png")},
                     data={"patient_code": "TEST-HIST"})
     assert r.status_code == 200, r.text
     analysis = r.json()
-    assert analysis["disclaimer"]
-    assert client.get(f"/api/analyses/{analysis['id']}").json()["id"] == analysis["id"]
-    items = client.get("/api/analyses", params={"patient_code": "TEST-HIST"}).json()["items"]
-    assert any(i["id"] == analysis["id"] for i in items)
+    assert analysis["disclaimer"] and analysis["result"]["thresholds"] and analysis["explanation"]["shape"] == [7, 7]
 
 
 def test_rejects_non_image(client):
